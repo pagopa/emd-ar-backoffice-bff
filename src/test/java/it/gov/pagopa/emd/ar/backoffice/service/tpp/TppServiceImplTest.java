@@ -658,6 +658,179 @@ public class TppServiceImplTest {
         verify(tppConnector, times(1)).deleteTpp(tppId);
     }
 
+    // ── createTppKeycloakClient ────────────────────────────────────────────────
+
+    /**
+     * Happy path, TPP senza clientId legacy: il client Keycloak viene creato con entityId
+     * come clientId e con il businessName della TPP. Il record TPP non viene toccato.
+     */
+    @Test
+    void createTppKeycloakClient_Success_UsesEntityIdAsDefaultKeycloakClientId() {
+        String entityId     = "12345678901";
+        String tppId        = "tpp-kc-create";
+        String businessName = "Test TPP";
+
+        when(tppConnector.getTppByEntityId(entityId)).thenReturn(Mono.just(
+                TppEntityIdResponse.builder().tppId(tppId).entityId(entityId).businessName(businessName).build()));
+        when(keycloakClientService.createKeycloakClient(entityId, entityId, businessName))
+                .thenReturn(Mono.just(entityId));
+
+        StepVerifier.create(tppService.createTppKeycloakClient(entityId))
+                .verifyComplete();
+
+        verify(keycloakClientService, times(1)).createKeycloakClient(entityId, entityId, businessName);
+        verify(tppConnector, never()).deleteTpp(anyString());
+        verify(tppConnector, never()).saveTpp(any());
+    }
+
+    /**
+     * Legacy TPP: se clientId è presente, il client Keycloak viene creato con quello;
+     * il claim entityId resta l'entityId della TPP.
+     */
+    @Test
+    void createTppKeycloakClient_WithLegacyClientId_UsesClientIdForKeycloak() {
+        String entityId       = "12345678901";
+        String legacyClientId = "random-legacy-uuid-create";
+        String businessName   = "Legacy TPP";
+
+        when(tppConnector.getTppByEntityId(entityId)).thenReturn(Mono.just(
+                TppEntityIdResponse.builder()
+                        .tppId("tpp-legacy-create")
+                        .entityId(entityId)
+                        .clientId(legacyClientId)
+                        .businessName(businessName)
+                        .build()));
+        when(keycloakClientService.createKeycloakClient(legacyClientId, entityId, businessName))
+                .thenReturn(Mono.just(legacyClientId));
+
+        StepVerifier.create(tppService.createTppKeycloakClient(entityId))
+                .verifyComplete();
+
+        verify(keycloakClientService, times(1)).createKeycloakClient(legacyClientId, entityId, businessName);
+        verify(keycloakClientService, never()).createKeycloakClient(eq(entityId), anyString(), anyString());
+    }
+
+    /**
+     * TPP non trovata: ResourceNotFoundException si propaga e Keycloak non viene chiamato.
+     */
+    @Test
+    void createTppKeycloakClient_TppNotFound_ErrorPropagated_KeycloakNeverCalled() {
+        String entityId = "99999999999";
+
+        when(tppConnector.getTppByEntityId(entityId))
+                .thenReturn(Mono.error(new ResourceNotFoundException("TPP", entityId)));
+
+        StepVerifier.create(tppService.createTppKeycloakClient(entityId))
+                .expectError(ResourceNotFoundException.class)
+                .verify();
+
+        verify(keycloakClientService, never()).createKeycloakClient(anyString(), anyString(), anyString());
+    }
+
+    /**
+     * Keycloak fallisce: l'errore si propaga e la TPP esistente NON viene cancellata
+     * (nessuna compensazione su emd-tpp, a differenza del salvataggio).
+     */
+    @Test
+    void createTppKeycloakClient_KeycloakFails_ErrorPropagated_TppNotDeleted() {
+        String entityId     = "12345678901";
+        String businessName = "Test TPP";
+
+        when(tppConnector.getTppByEntityId(entityId)).thenReturn(Mono.just(
+                TppEntityIdResponse.builder().tppId("tpp-kc-fail").entityId(entityId).businessName(businessName).build()));
+        when(keycloakClientService.createKeycloakClient(entityId, entityId, businessName))
+                .thenReturn(Mono.error(new ExternalServiceException("KEYCLOAK", "createClient", "timeout")));
+
+        StepVerifier.create(tppService.createTppKeycloakClient(entityId))
+                .expectError(ExternalServiceException.class)
+                .verify();
+
+        verify(tppConnector, never()).deleteTpp(anyString());
+    }
+
+    // ── deleteTppKeycloakClient ────────────────────────────────────────────────
+
+    /**
+     * Happy path, TPP senza clientId legacy: il client Keycloak viene cancellato con entityId
+     * e il record TPP non viene cancellato.
+     */
+    @Test
+    void deleteTppKeycloakClient_Success_UsesEntityIdAsDefaultKeycloakClientId() {
+        String entityId = "12345678901";
+        String tppId    = "tpp-kc-delete";
+
+        when(tppConnector.getTppByEntityId(entityId)).thenReturn(Mono.just(
+                TppEntityIdResponse.builder().tppId(tppId).entityId(entityId).build()));
+        when(keycloakClientService.deleteKeycloakClient(entityId)).thenReturn(Mono.empty());
+
+        StepVerifier.create(tppService.deleteTppKeycloakClient(entityId))
+                .verifyComplete();
+
+        verify(keycloakClientService, times(1)).deleteKeycloakClient(entityId);
+        verify(keycloakClientService, never()).deleteKeycloakClient(tppId);
+        verify(tppConnector, never()).deleteTpp(anyString());
+    }
+
+    /**
+     * Legacy TPP: se clientId è presente, il client Keycloak viene cancellato con quello.
+     */
+    @Test
+    void deleteTppKeycloakClient_WithLegacyClientId_UsesClientIdForKeycloak() {
+        String entityId       = "12345678901";
+        String legacyClientId = "random-legacy-uuid-kc-delete";
+
+        when(tppConnector.getTppByEntityId(entityId)).thenReturn(Mono.just(
+                TppEntityIdResponse.builder()
+                        .tppId("tpp-legacy-kc-delete")
+                        .entityId(entityId)
+                        .clientId(legacyClientId)
+                        .build()));
+        when(keycloakClientService.deleteKeycloakClient(legacyClientId)).thenReturn(Mono.empty());
+
+        StepVerifier.create(tppService.deleteTppKeycloakClient(entityId))
+                .verifyComplete();
+
+        verify(keycloakClientService, times(1)).deleteKeycloakClient(legacyClientId);
+        verify(keycloakClientService, never()).deleteKeycloakClient(entityId);
+        verify(tppConnector, never()).deleteTpp(anyString());
+    }
+
+    /**
+     * TPP non trovata: ResourceNotFoundException si propaga e Keycloak non viene chiamato.
+     */
+    @Test
+    void deleteTppKeycloakClient_TppNotFound_ErrorPropagated_KeycloakNeverCalled() {
+        String entityId = "99999999999";
+
+        when(tppConnector.getTppByEntityId(entityId))
+                .thenReturn(Mono.error(new ResourceNotFoundException("TPP", entityId)));
+
+        StepVerifier.create(tppService.deleteTppKeycloakClient(entityId))
+                .expectError(ResourceNotFoundException.class)
+                .verify();
+
+        verify(keycloakClientService, never()).deleteKeycloakClient(anyString());
+    }
+
+    /**
+     * Keycloak fallisce: l'errore si propaga e il record TPP non viene toccato.
+     */
+    @Test
+    void deleteTppKeycloakClient_KeycloakFails_ErrorPropagated() {
+        String entityId = "12345678901";
+
+        when(tppConnector.getTppByEntityId(entityId)).thenReturn(Mono.just(
+                TppEntityIdResponse.builder().tppId("tpp-kc-delete-fail").entityId(entityId).build()));
+        when(keycloakClientService.deleteKeycloakClient(entityId))
+                .thenReturn(Mono.error(new ExternalServiceException("KEYCLOAK", "deleteClient", "timeout")));
+
+        StepVerifier.create(tppService.deleteTppKeycloakClient(entityId))
+                .expectError(ExternalServiceException.class)
+                .verify();
+
+        verify(tppConnector, never()).deleteTpp(anyString());
+    }
+
     // ── getTppPagopaCredentials ────────────────────────────────────────────────
 
     /**

@@ -163,6 +163,37 @@ public class TppServiceImpl implements TppService {
 
     /** {@inheritDoc} */
     @Override
+    public Mono<Void> createTppKeycloakClient(String entityId) {
+        log.info("[AR-BFF][TPP_PAGOPA_CREDENTIALS_CREATE] Creating Keycloak client for entityId={}", entityId);
+        return tppConnector.getTppByEntityId(entityId)
+                .flatMap(response -> {
+                    String keycloakClientId = resolveKeycloakClientId(response);
+                    log.info("[AR-BFF][TPP_PAGOPA_CREDENTIALS_CREATE] Resolved tppId={}, keycloakClientId={} for entityId={}",
+                            response.getTppId(), keycloakClientId, entityId);
+                    return keycloakClientService.createKeycloakClient(keycloakClientId, entityId, response.getBusinessName());
+                })
+                .then()
+                .doOnSuccess(v -> log.info("[AR-BFF][TPP_PAGOPA_CREDENTIALS_CREATE] Keycloak client available for entityId={}", entityId))
+                .doOnError(e -> log.error("[AR-BFF][TPP_PAGOPA_CREDENTIALS_CREATE] Failed to create Keycloak client for entityId={}: {}", entityId, e.getMessage()));
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Mono<Void> deleteTppKeycloakClient(String entityId) {
+        log.info("[AR-BFF][TPP_PAGOPA_CREDENTIALS_DELETE] Deleting Keycloak client for entityId={}", entityId);
+        return tppConnector.getTppByEntityId(entityId)
+                .flatMap(response -> {
+                    String keycloakClientId = resolveKeycloakClientId(response);
+                    log.info("[AR-BFF][TPP_PAGOPA_CREDENTIALS_DELETE] Resolved tppId={}, keycloakClientId={} for entityId={}",
+                            response.getTppId(), keycloakClientId, entityId);
+                    return keycloakClientService.deleteKeycloakClient(keycloakClientId);
+                })
+                .doOnSuccess(v -> log.info("[AR-BFF][TPP_PAGOPA_CREDENTIALS_DELETE] Keycloak client deleted for entityId={}", entityId))
+                .doOnError(e -> log.error("[AR-BFF][TPP_PAGOPA_CREDENTIALS_DELETE] Failed to delete Keycloak client for entityId={}: {}", entityId, e.getMessage()));
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public Mono<TokenSectionDTOV1> getTppCredentials(String entityId) {
         log.info("[AR-BFF][TPP_CREDENTIALS] Retrieving token-section credentials for entityId={}", entityId);
         return tppConnector.getTppByEntityId(entityId)

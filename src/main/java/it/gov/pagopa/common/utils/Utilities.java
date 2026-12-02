@@ -110,6 +110,8 @@ public class Utilities {
             return path;
         }
         return path.substring(0, segmentStart) + createSHA256(segment) + path.substring(segmentEnd);
+    
+    /*
      * Replaces line breaks to prevent log injection (same as emd-message-core {@code CommonUtilities}).
      */
     public static String inputSanitization(String message) {

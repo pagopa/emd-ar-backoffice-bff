@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.0](https://github.com/pagopa/emd-ar-backoffice-bff/compare/v0.18.0...v0.19.0) (2026-12-02)
+
+
+### Features
+
+* [MMC-1474] Add citizen consens ([#92](https://github.com/pagopa/emd-ar-backoffice-bff/issues/92)) ([e142171](https://github.com/pagopa/emd-ar-backoffice-bff/commit/e142171819d4c4e89e8062df855209cb432d4b57))
+* [MMC-1508] Add and remove keycloak client ([#94](https://github.com/pagopa/emd-ar-backoffice-bff/issues/94)) ([ce8c284](https://github.com/pagopa/emd-ar-backoffice-bff/commit/ce8c2841b563399ed1e9cb616a42fc0c7ab32df1))
+
 ## [0.18.0](https://github.com/pagopa/emd-ar-backoffice-bff/compare/v0.17.0...v0.18.0) (2026-11-25)
 
 

@@ -1,11 +1,14 @@
 package it.gov.pagopa.emd.ar.backoffice.api.v1.message.controller;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageSearchResponseDTOV1;
-import it.gov.pagopa.common.utils.Utilities;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageDTOV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.SendResponseDTOV1;
+import it.gov.pagopa.common.utils.Utilities;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.ResponseMessageDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageSearchParameterV1;
 import it.gov.pagopa.emd.ar.backoffice.service.message.MessageCoreService;
 import lombok.extern.slf4j.Slf4j;
@@ -37,7 +40,7 @@ public class MessageCoreControllerImplV1 implements MessageCoreControllerV1 {
 
     /** {@inheritDoc} */
     @Override
-    public Mono<ResponseEntity<MessageDTOV1>> getMessageByEntityIdAndMessageId(String entityId, String messageId) {
+    public Mono<ResponseEntity<ResponseMessageDTOV1>> getMessageByEntityIdAndMessageId(String entityId, String messageId) {
         log.info("[AR-BFF][MESSAGE_GET] Request received - Getting Message by entityId={} and messageId={}", entityId, messageId);
         return messageService.getMessageByEntityIdAndMessageId(entityId, messageId)
                 .map(ResponseEntity::ok);
@@ -51,5 +54,14 @@ public class MessageCoreControllerImplV1 implements MessageCoreControllerV1 {
         log.info("[AR-BFF][MESSAGE_DELETE][User:{}] Request received - Deleting Message by entityId={} and messageId={}", userEmail, entityId, messageId);
         return messageService.deleteMessage(entityId, messageId)
                 .thenReturn(ResponseEntity.noContent().build());
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Mono<ResponseEntity<SendResponseDTOV1>> sendMessage(MessageDTOV1 messageDTO) {
+        return messageService.sendMessage(messageDTO)
+                .map(response -> "NO_CHANNELS_ENABLED".equals(response.getOutcome())
+                        ? ResponseEntity.status(HttpStatus.ACCEPTED).body(response)
+                        : ResponseEntity.ok(response));
     }
 }

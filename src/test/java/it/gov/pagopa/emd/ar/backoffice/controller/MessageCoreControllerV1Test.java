@@ -6,7 +6,7 @@ import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageStateV1;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ExternalServiceException;
 import it.gov.pagopa.common.utils.Utilities;
 import it.gov.pagopa.emd.ar.backoffice.api.handler.ControllerExceptionHandler;
-import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageDTOV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.ResponseMessageDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageSearchParameterV1;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ResourceNotFoundException;
 import it.gov.pagopa.emd.ar.backoffice.service.message.MessageCoreService;
@@ -146,13 +146,13 @@ public class MessageCoreControllerV1Test {
     // ── getMessageByEntityIdAndMessageId ─────────────────────────────────────────────────
 
     /**
-     * GET /emd/message-core/{entityId}/{messageId} — happy path → 200 OK con restituzione del MessageDTOV1.
+     * GET /emd/message-core/{entityId}/{messageId} — happy path → 200 OK con restituzione del ResponseMessageDTOV1.
      */
     @Test
     void getMessageByEntityIdAndMessageId_Success() {
         String entityId = "entity-123";
         String messageId = "msg-123";
-        MessageDTOV1 mockDto = new MessageDTOV1();
+        ResponseMessageDTOV1 mockDto = new ResponseMessageDTOV1();
         
         when(messageService.getMessageByEntityIdAndMessageId(entityId, messageId))
                 .thenReturn(Mono.just(mockDto));
@@ -163,7 +163,7 @@ public class MessageCoreControllerV1Test {
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().contentType(MediaType.APPLICATION_JSON)
-                .expectBody(MessageDTOV1.class);
+                .expectBody(ResponseMessageDTOV1.class);
 
         verify(messageService, times(1)).getMessageByEntityIdAndMessageId(entityId, messageId);
     }

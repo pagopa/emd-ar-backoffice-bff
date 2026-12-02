@@ -1,5 +1,7 @@
 package it.gov.pagopa.emd.ar.backoffice.service.message;
 
+import static it.gov.pagopa.common.utils.Utilities.inputSanitization;
+
 import org.springframework.stereotype.Service;
 
 import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageSearchResponseDTOV1;
@@ -8,7 +10,9 @@ import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
 
 import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageDTOV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.ResponseMessageDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageSearchParameterV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.SendResponseDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.connector.tpp.TppConnector;
 
 @Slf4j
@@ -41,7 +45,7 @@ public class MessageCoreServiceImpl implements MessageCoreService {
     
     /** {@inheritDoc} */
     @Override
-    public Mono<MessageDTOV1> getMessageByEntityIdAndMessageId(String entityId, String messageId) {
+    public Mono<ResponseMessageDTOV1> getMessageByEntityIdAndMessageId(String entityId, String messageId) {
         log.info("[AR-BFF][MESSAGE_GET] Getting Message by entityId={} and messageId={}", entityId, messageId);
         
         return messageConnector.getMessageByEntityIdAndMessageId(entityId, messageId)
@@ -74,5 +78,17 @@ public class MessageCoreServiceImpl implements MessageCoreService {
         return messageConnector.deleteMessageByEntityIdAndMessageId(entityId, messageId)
                 .doOnSuccess(v -> log.info("[AR-BFF][MESSAGE_DELETE] Delete successful for messageId={}", messageId))
                 .doOnError(e -> log.error("[AR-BFF][MESSAGE_DELETE] Delete failed for messageId={}: {}", messageId, e.getMessage()));
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Mono<SendResponseDTOV1> sendMessage(MessageDTOV1 messageDTO) {
+        String messageId = inputSanitization(messageDTO.getMessageId());
+        log.info("[AR-BFF][SEND] Received message: {}", messageId);
+
+        return messageConnector.sendMessage(messageDTO)
+                .doOnSuccess(r -> log.info("[AR-BFF][SEND] Message {} sent successfully", messageId))
+                .doOnError(error -> log.error("[AR-BFF][SEND] Error while sending message: {}. Error: {}",
+                        messageId, error.getMessage()));
     }
 }

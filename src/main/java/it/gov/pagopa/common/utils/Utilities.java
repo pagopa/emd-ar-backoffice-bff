@@ -41,4 +41,13 @@ public class Utilities {
         }
     }
 
+    /**
+     * Replaces line breaks to prevent log injection (same as emd-message-core {@code CommonUtilities}).
+     */
+    public static String inputSanitization(String message) {
+        if (message != null)
+            return message.replace("\n", " ").replace("\r", " ");
+        return "[EMD][WARNING] Null log";
+    }
+
 }

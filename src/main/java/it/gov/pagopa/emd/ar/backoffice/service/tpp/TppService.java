@@ -86,6 +86,38 @@ public interface TppService {
     Mono<TppPagopaCredentialsDTOV1> getTppPagopaCredentials(String entityId);
 
     /**
+     * Creates the Keycloak OIDC client for an already existing TPP identified by
+     * {@code entityId} (CF o P.IVA).
+     *
+     * <p>Execution order:
+     * <ol>
+     *   <li>Resolves the TPP from the emd-tpp service via {@code entityId}.</li>
+     *   <li>Creates the Keycloak client using the resolved Keycloak client ID
+     *       (TPP {@code clientId} if present, otherwise {@code entityId}) and the TPP
+     *       {@code businessName}.</li>
+     * </ol>
+     * The TPP record is never modified and no compensation on emd-tpp is performed.
+     * If the client already exists the operation completes without changes.</p>
+     *
+     * @param entityId the fiscal code (CF) or VAT number (P.IVA) of the TPP
+     * @return {@code Mono<Void>} completing when the client exists in Keycloak,
+     *         or 404 if no TPP exists for that {@code entityId}
+     */
+    Mono<Void> createTppKeycloakClient(String entityId);
+
+    /**
+     * Deletes the Keycloak OIDC client of the TPP identified by {@code entityId} (CF o P.IVA),
+     * leaving the TPP record on emd-tpp untouched.
+     *
+     * <p>If the client does not exist in Keycloak the operation completes as a no-op.</p>
+     *
+     * @param entityId the fiscal code (CF) or VAT number (P.IVA) of the TPP
+     * @return {@code Mono<Void>} completing when the client has been removed,
+     *         or 404 if no TPP exists for that {@code entityId}
+     */
+    Mono<Void> deleteTppKeycloakClient(String entityId);
+
+    /**
      * Retrieves the token-section credentials stored in the database for the TPP
      * identified by {@code entityId} (CF o P.IVA).
      *

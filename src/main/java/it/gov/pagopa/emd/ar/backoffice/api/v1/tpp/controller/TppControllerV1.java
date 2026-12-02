@@ -114,6 +114,47 @@ public interface TppControllerV1 {
             @PathVariable("entityId") String entityId);
 
     /**
+     * Creates the Keycloak OIDC client (PagoPA credentials) for an already existing TPP
+     * identified by {@code entityId} (CF o P.IVA), e.g. a TPP saved with {@code internal=true}
+     * or whose client has been previously deleted.
+     *
+     * <p>The BFF resolves the TPP from emd-tpp and creates the client with the same
+     * configuration used during onboarding (service-account in the TPP group, {@code entityId}
+     * claim mapper, {@code mdc-claims} default scope). The Keycloak {@code clientId} is the
+     * TPP {@code clientId} when present (legacy TPPs), otherwise the {@code entityId}.
+     * The TPP record on emd-tpp is never modified.</p>
+     *
+     * <p>The operation is idempotent: if the client already exists it completes successfully
+     * without changing it.</p>
+     *
+     * @param entityId   the fiscal code (CF) or VAT number (P.IVA) of the TPP
+     * @param authHeader (Optional) the authorization token for the request
+     * @return {@code Mono<ResponseEntity<Void>>} HTTP 204 No Content on success,
+     *         404 if no TPP exists for that {@code entityId}, 502 if emd-tpp or Keycloak fail
+     */
+    @PostMapping(value = "tpp/{entityId}/credentials/pagopa")
+    Mono<ResponseEntity<Void>> createTppPagopaCredentials(
+            @PathVariable("entityId") String entityId,
+            @RequestHeader(name = "Authorization", required = false) String authHeader);
+
+    /**
+     * Deletes the Keycloak OIDC client (PagoPA credentials) of the TPP identified by
+     * {@code entityId} (CF o P.IVA). The TPP record on emd-tpp is never modified.
+     *
+     * <p>After the deletion the TPP can no longer obtain tokens from Keycloak.
+     * The operation is idempotent: if the client does not exist it completes successfully.</p>
+     *
+     * @param entityId   the fiscal code (CF) or VAT number (P.IVA) of the TPP
+     * @param authHeader (Optional) the authorization token for the request
+     * @return {@code Mono<ResponseEntity<Void>>} HTTP 204 No Content on success,
+     *         404 if no TPP exists for that {@code entityId}, 502 if emd-tpp or Keycloak fail
+     */
+    @DeleteMapping(value = "tpp/{entityId}/credentials/pagopa")
+    Mono<ResponseEntity<Void>> deleteTppPagopaCredentials(
+            @PathVariable("entityId") String entityId,
+            @RequestHeader(name = "Authorization", required = false) String authHeader);
+
+    /**
      * Retrieves the token-section credentials stored in the database for the TPP
      * identified by {@code entityId} (CF o P.IVA).
      *

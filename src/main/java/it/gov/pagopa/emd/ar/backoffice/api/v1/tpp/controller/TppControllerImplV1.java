@@ -70,6 +70,24 @@ public class TppControllerImplV1 implements TppControllerV1 {
 
     /** {@inheritDoc} */
     @Override
+    public Mono<ResponseEntity<Void>> createTppPagopaCredentials(String entityId, String authHeader) {
+        String userEmail = Utilities.getEmailFromToken(authHeader);
+        log.info("[AR-BFF][TPP_PAGOPA_CREDENTIALS_CREATE][User:{}] Request received - Creating Keycloak client for entityId={}", userEmail, entityId);
+        return tppService.createTppKeycloakClient(entityId)
+                .thenReturn(ResponseEntity.noContent().build());
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Mono<ResponseEntity<Void>> deleteTppPagopaCredentials(String entityId, String authHeader) {
+        String userEmail = Utilities.getEmailFromToken(authHeader);
+        log.info("[AR-BFF][TPP_PAGOPA_CREDENTIALS_DELETE][User:{}] Request received - Deleting Keycloak client for entityId={}", userEmail, entityId);
+        return tppService.deleteTppKeycloakClient(entityId)
+                .thenReturn(ResponseEntity.noContent().build());
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public Mono<ResponseEntity<TokenSectionDTOV1>> getTppCredentials(String entityId) {
         log.info("[AR-BFF][TPP_CREDENTIALS] Request received - Getting token-section credentials for entityId={}", entityId);
         return tppService.getTppCredentials(entityId)

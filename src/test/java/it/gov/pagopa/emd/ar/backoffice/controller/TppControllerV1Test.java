@@ -334,6 +334,80 @@ class TppControllerV1Test {
                 .expectStatus().is5xxServerError();
     }
 
+    // ── createTppPagopaCredentials ────────────────────────────────────────────
+
+    /**
+     * POST .../tpp/{entityId}/credentials/pagopa — client creato -> 204 No Content senza body.
+     */
+    @Test
+    void createTppPagopaCredentials_Success_Returns204() {
+        String entityId = "12345678901";
+
+        when(tppService.createTppKeycloakClient(eq(entityId))).thenReturn(Mono.empty());
+
+        webTestClient.post()
+                .uri("/emd/backoffice/api/v1/tpp/" + entityId + "/credentials/pagopa")
+                .exchange()
+                .expectStatus().isNoContent()
+                .expectBody().isEmpty();
+
+        Mockito.verify(tppService).createTppKeycloakClient(entityId);
+    }
+
+    /**
+     * POST .../credentials/pagopa — il service emette un errore -> si propaga.
+     */
+    @Test
+    void createTppPagopaCredentials_ServiceError_PropagatesError() {
+        String entityId = "12345678901";
+
+        when(tppService.createTppKeycloakClient(eq(entityId)))
+                .thenReturn(Mono.error(new ExternalServiceException("KEYCLOAK", "createClient", "timeout")));
+
+        webTestClient.post()
+                .uri("/emd/backoffice/api/v1/tpp/" + entityId + "/credentials/pagopa")
+                .exchange()
+                .expectStatus().is5xxServerError();
+    }
+
+    // ── deleteTppPagopaCredentials ────────────────────────────────────────────
+
+    /**
+     * DELETE .../tpp/{entityId}/credentials/pagopa — client cancellato → 204 No Content senza body.
+     */
+    @Test
+    void deleteTppPagopaCredentials_Success_Returns204() {
+        String entityId = "12345678901";
+
+        when(tppService.deleteTppKeycloakClient(eq(entityId))).thenReturn(Mono.empty());
+
+        webTestClient.delete()
+                .uri("/emd/backoffice/api/v1/tpp/" + entityId + "/credentials/pagopa")
+                .exchange()
+                .expectStatus().isNoContent()
+                .expectBody().isEmpty();
+
+        Mockito.verify(tppService).deleteTppKeycloakClient(entityId);
+        // La TPP non deve essere cancellata
+        Mockito.verify(tppService, Mockito.never()).deleteTppAndKeycloakClient(any());
+    }
+
+    /**
+     * DELETE .../credentials/pagopa — il service emette un errore -> si propaga.
+     */
+    @Test
+    void deleteTppPagopaCredentials_ServiceError_PropagatesError() {
+        String entityId = "12345678901";
+
+        when(tppService.deleteTppKeycloakClient(eq(entityId)))
+                .thenReturn(Mono.error(new ExternalServiceException("KEYCLOAK", "deleteClient", "timeout")));
+
+        webTestClient.delete()
+                .uri("/emd/backoffice/api/v1/tpp/" + entityId + "/credentials/pagopa")
+                .exchange()
+                .expectStatus().is5xxServerError();
+    }
+
     // ── getTppCredentials ─────────────────────────────────────────────────────
 
     /**

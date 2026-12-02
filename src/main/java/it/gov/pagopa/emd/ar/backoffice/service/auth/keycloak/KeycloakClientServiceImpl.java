@@ -191,7 +191,9 @@ public class KeycloakClientServiceImpl extends AbstractKeycloakService implement
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(buildClientPayload(clientId, businessName))
                 .retrieve()
-                .onStatus(HttpStatusCode::isError, response ->
+                // 409 is excluded so that the default WebClientResponseException reaches the
+                // idempotency handler below instead of being converted to ExternalServiceException.
+                .onStatus(status -> status.isError() && !status.isSameCodeAs(HttpStatus.CONFLICT), response ->
                         response.bodyToMono(String.class)
                                 .flatMap(body -> handleKeycloakError("createClient", body)))
                 .toBodilessEntity()
@@ -208,7 +210,7 @@ public class KeycloakClientServiceImpl extends AbstractKeycloakService implement
                 })
                 // 409: client already exists — idempotency path, newlyCreated=false
                 .onErrorResume(WebClientResponseException.class, ex -> {
-                    if (ex.getStatusCode() == HttpStatus.CONFLICT) {
+                    if (ex.getStatusCode().isSameCodeAs(HttpStatus.CONFLICT)) {
                         log.warn("[AR-BFF][CREATE_CLIENT] 409 for clientId={} — resolving existing internal ID", clientId);
                         return findClientInternalId(adminToken, clientId)
                                 .map(internalId -> new ClientResolution(internalId, false));

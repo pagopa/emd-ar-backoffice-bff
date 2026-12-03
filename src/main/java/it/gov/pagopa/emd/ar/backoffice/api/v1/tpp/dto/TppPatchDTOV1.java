@@ -33,11 +33,11 @@ public class TppPatchDTOV1 {
 
     private String businessName;
 
-    @Pattern(regexp = "^(https?|ftp)://[^ /$.?#].[^ ]*$",
+    @Pattern(regexp = "^https?://[^ /$.?#].[^ ]*$",
             message = "Message URL must be a valid URL")
     private String messageUrl;
 
-    @Pattern(regexp = "^(https?|ftp)://[^ /$.?#].[^ ]*$",
+    @Pattern(regexp = "^https?://[^ /$.?#].[^ ]*$",
             message = "Authentication URL must be a valid URL")
     private String authenticationUrl;
 

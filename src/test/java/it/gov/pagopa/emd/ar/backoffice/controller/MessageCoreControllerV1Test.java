@@ -270,7 +270,7 @@ public class MessageCoreControllerV1Test {
 
     // ── sendMessage ──────────────────────────────────────────────────────────
 
-    private static final String SEND_MESSAGE_URL = "/emd/backoffice/api/v1/message-core/sendMessage";
+    private static final String SEND_MESSAGE_URL = "/emd/backoffice/api/v1/message-core/message";
 
     private static MessageDTOV1 validMessage() {
         return MessageDTOV1.builder()

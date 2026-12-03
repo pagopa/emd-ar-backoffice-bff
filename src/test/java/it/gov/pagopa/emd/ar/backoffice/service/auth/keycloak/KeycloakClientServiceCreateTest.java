@@ -102,7 +102,7 @@ class KeycloakClientServiceCreateTest {
         List<String> calls = new CopyOnWriteArrayList<>();
 
         StepVerifier.create(serviceWith(queuedExchange(responses, calls))
-                        .createKeycloakClient(CLIENT_ID, ENTITY_ID, BUSINESS_NAME))
+                        .createKeycloakClient(CLIENT_ID, ENTITY_ID, "tpp-id-1", BUSINESS_NAME))
                 .expectNext(CLIENT_ID)
                 .verifyComplete();
 
@@ -123,7 +123,7 @@ class KeycloakClientServiceCreateTest {
         List<String> calls = new CopyOnWriteArrayList<>();
 
         StepVerifier.create(serviceWith(queuedExchange(responses, calls))
-                        .createKeycloakClient(CLIENT_ID, ENTITY_ID, BUSINESS_NAME))
+                        .createKeycloakClient(CLIENT_ID, ENTITY_ID, "tpp-id-1", BUSINESS_NAME))
                 .expectError(ExternalServiceException.class)
                 .verify();
 

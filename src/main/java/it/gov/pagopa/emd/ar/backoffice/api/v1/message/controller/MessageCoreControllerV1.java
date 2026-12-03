@@ -81,7 +81,7 @@ public interface MessageCoreControllerV1 {
      *           <li>429 / 502 for upstream throttling / errors</li>
      *         </ul>
      */
-    @PostMapping(value = "message-core/sendMessage",
+    @PostMapping(value = "message-core/message",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     Mono<ResponseEntity<SendResponseDTOV1>> sendMessage(

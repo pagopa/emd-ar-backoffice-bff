@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
+
 @Data
 @Builder
 @AllArgsConstructor
@@ -15,4 +17,5 @@ public class PaymentAttemptSearchItemDTOV1 {
     private String businessName;
     private String entityId;
     private Integer attemptsCount;
+    private Instant createdAt;
 }

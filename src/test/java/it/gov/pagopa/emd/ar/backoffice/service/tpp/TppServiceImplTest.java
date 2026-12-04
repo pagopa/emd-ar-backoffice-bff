@@ -90,7 +90,7 @@ public class TppServiceImplTest {
                 .build();
 
         when(tppConnector.saveTpp(any(TppCreateRequest.class))).thenReturn(Mono.just(connectorResponse));
-        when(keycloakClientService.createKeycloakClient(entityId, entityId, "Pagopa TPP")).thenReturn(Mono.just(entityId));
+        when(keycloakClientService.createKeycloakClient(eq(entityId), eq(entityId), any(), eq("Pagopa TPP"))).thenReturn(Mono.just(entityId));
 
         StepVerifier.create(tppService.createTppAndKeycloakClient(entityId, dto, false))
                 .assertNext(response -> {
@@ -101,8 +101,8 @@ public class TppServiceImplTest {
 
         verify(tppConnector, times(1)).saveTpp(any(TppCreateRequest.class));
         // Keycloak MUST be called with entityId, NOT with tppId
-        verify(keycloakClientService, times(1)).createKeycloakClient(entityId, entityId, "Pagopa TPP");
-        verify(keycloakClientService, never()).createKeycloakClient(eq(savedTppId), any(), any());
+        verify(keycloakClientService, times(1)).createKeycloakClient(eq(entityId), eq(entityId), any(), eq("Pagopa TPP"));
+        verify(keycloakClientService, never()).createKeycloakClient(eq(savedTppId), any(), any(), any());
         verify(tppConnector, never()).getTppByEntityId(anyString());
         verify(tppConnector, never()).deleteTpp(anyString());
     }
@@ -127,16 +127,16 @@ public class TppServiceImplTest {
                 .build();
 
         when(tppConnector.saveTpp(any(TppCreateRequest.class))).thenReturn(Mono.just(connectorResponse));
-        when(keycloakClientService.createKeycloakClient(legacyClientId, entityId, "Legacy TPP"))
+        when(keycloakClientService.createKeycloakClient(eq(legacyClientId), eq(entityId), any(), eq("Legacy TPP")))
                 .thenReturn(Mono.just(legacyClientId));
 
         StepVerifier.create(tppService.createTppAndKeycloakClient(entityId, dto, false))
                 .assertNext(response -> assertThat(response.getTppId()).isEqualTo(savedTppId))
                 .verifyComplete();
 
-        verify(keycloakClientService, times(1)).createKeycloakClient(legacyClientId, entityId, "Legacy TPP");
-        verify(keycloakClientService, never()).createKeycloakClient(eq(entityId), any(), any());
-        verify(keycloakClientService, never()).createKeycloakClient(eq(savedTppId), any(), any());
+        verify(keycloakClientService, times(1)).createKeycloakClient(eq(legacyClientId), eq(entityId), any(), eq("Legacy TPP"));
+        verify(keycloakClientService, never()).createKeycloakClient(eq(entityId), any(), any(), any());
+        verify(keycloakClientService, never()).createKeycloakClient(eq(savedTppId), any(), any(), any());
     }
 
     /**
@@ -157,15 +157,15 @@ public class TppServiceImplTest {
                 .build();
 
         when(tppConnector.saveTpp(any(TppCreateRequest.class))).thenReturn(Mono.just(connectorResponse));
-        when(keycloakClientService.createKeycloakClient(entityId, entityId, "Empty ClientId TPP"))
+        when(keycloakClientService.createKeycloakClient(eq(entityId), eq(entityId), any(), eq("Empty ClientId TPP")))
                 .thenReturn(Mono.just(entityId));
 
         StepVerifier.create(tppService.createTppAndKeycloakClient(entityId, dto, false))
                 .assertNext(r -> assertThat(r.getTppId()).isEqualTo(savedTppId))
                 .verifyComplete();
 
-        verify(keycloakClientService, times(1)).createKeycloakClient(entityId, entityId, "Empty ClientId TPP");
-        verify(keycloakClientService, never()).createKeycloakClient(eq(""), any(), any());
+        verify(keycloakClientService, times(1)).createKeycloakClient(eq(entityId), eq(entityId), any(), eq("Empty ClientId TPP"));
+        verify(keycloakClientService, never()).createKeycloakClient(eq(""), any(), any(), any());
     }
 
     /**
@@ -184,7 +184,7 @@ public class TppServiceImplTest {
                 .build();
 
         when(tppConnector.saveTpp(any(TppCreateRequest.class))).thenReturn(Mono.just(connectorResponse));
-        when(keycloakClientService.createKeycloakClient(anyString(), any(), any())).thenReturn(Mono.just("tpp-id"));
+        when(keycloakClientService.createKeycloakClient(anyString(), any(), any(), any())).thenReturn(Mono.just("tpp-id"));
 
         tppService.createTppAndKeycloakClient(entityId, original, false).block();
 
@@ -209,7 +209,7 @@ public class TppServiceImplTest {
                 .expectError(RuntimeException.class)
                 .verify();
 
-        verify(keycloakClientService, never()).createKeycloakClient(anyString(), any(), any());
+        verify(keycloakClientService, never()).createKeycloakClient(anyString(), any(), any(), any());
         verify(tppConnector, never()).deleteTpp(anyString());
     }
 
@@ -230,7 +230,7 @@ public class TppServiceImplTest {
         when(tppConnector.saveTpp(any(TppCreateRequest.class))).thenReturn(Mono.just(
                 TppEntityIdResponse.builder().tppId(savedTppId).entityId(entityId).build()));
         // Keycloak is called with entityId (default, no clientId in response)
-        when(keycloakClientService.createKeycloakClient(entityId, entityId, "KC Fail TPP"))
+        when(keycloakClientService.createKeycloakClient(eq(entityId), eq(entityId), any(), eq("KC Fail TPP")))
                 .thenReturn(Mono.error(kcException));
         when(tppConnector.deleteTpp(savedTppId)).thenReturn(Mono.empty());
 
@@ -239,7 +239,7 @@ public class TppServiceImplTest {
                 .verify();
 
         verify(tppConnector, times(1)).saveTpp(any(TppCreateRequest.class));
-        verify(keycloakClientService, times(1)).createKeycloakClient(entityId, entityId, "KC Fail TPP");
+        verify(keycloakClientService, times(1)).createKeycloakClient(eq(entityId), eq(entityId), any(), eq("KC Fail TPP"));
         // Compensation must use tppId (DB record identifier), not the Keycloak clientId
         verify(tppConnector, times(1)).deleteTpp(savedTppId);
     }
@@ -259,7 +259,7 @@ public class TppServiceImplTest {
 
         when(tppConnector.saveTpp(any(TppCreateRequest.class))).thenReturn(Mono.just(
                 TppEntityIdResponse.builder().tppId(savedTppId).entityId(entityId).build()));
-        when(keycloakClientService.createKeycloakClient(entityId, entityId, "Double Fail TPP"))
+        when(keycloakClientService.createKeycloakClient(eq(entityId), eq(entityId), any(), eq("Double Fail TPP")))
                 .thenReturn(Mono.error(kcException));
         when(tppConnector.deleteTpp(savedTppId))
                 .thenReturn(Mono.error(new RuntimeException("DB also down")));
@@ -672,13 +672,13 @@ public class TppServiceImplTest {
 
         when(tppConnector.getTppByEntityId(entityId)).thenReturn(Mono.just(
                 TppEntityIdResponse.builder().tppId(tppId).entityId(entityId).businessName(businessName).build()));
-        when(keycloakClientService.createKeycloakClient(entityId, entityId, businessName))
+        when(keycloakClientService.createKeycloakClient(eq(entityId), eq(entityId), any(), eq(businessName)))
                 .thenReturn(Mono.just(entityId));
 
         StepVerifier.create(tppService.createTppKeycloakClient(entityId))
                 .verifyComplete();
 
-        verify(keycloakClientService, times(1)).createKeycloakClient(entityId, entityId, businessName);
+        verify(keycloakClientService, times(1)).createKeycloakClient(eq(entityId), eq(entityId), any(), eq(businessName));
         verify(tppConnector, never()).deleteTpp(anyString());
         verify(tppConnector, never()).saveTpp(any());
     }
@@ -700,14 +700,14 @@ public class TppServiceImplTest {
                         .clientId(legacyClientId)
                         .businessName(businessName)
                         .build()));
-        when(keycloakClientService.createKeycloakClient(legacyClientId, entityId, businessName))
+        when(keycloakClientService.createKeycloakClient(eq(legacyClientId), eq(entityId), any(), eq(businessName)))
                 .thenReturn(Mono.just(legacyClientId));
 
         StepVerifier.create(tppService.createTppKeycloakClient(entityId))
                 .verifyComplete();
 
-        verify(keycloakClientService, times(1)).createKeycloakClient(legacyClientId, entityId, businessName);
-        verify(keycloakClientService, never()).createKeycloakClient(eq(entityId), anyString(), anyString());
+        verify(keycloakClientService, times(1)).createKeycloakClient(eq(legacyClientId), eq(entityId), any(), eq(businessName));
+        verify(keycloakClientService, never()).createKeycloakClient(eq(entityId), anyString(), anyString(), any());
     }
 
     /**
@@ -724,7 +724,7 @@ public class TppServiceImplTest {
                 .expectError(ResourceNotFoundException.class)
                 .verify();
 
-        verify(keycloakClientService, never()).createKeycloakClient(anyString(), anyString(), anyString());
+        verify(keycloakClientService, never()).createKeycloakClient(anyString(), anyString(), anyString(), any());
     }
 
     /**
@@ -738,7 +738,7 @@ public class TppServiceImplTest {
 
         when(tppConnector.getTppByEntityId(entityId)).thenReturn(Mono.just(
                 TppEntityIdResponse.builder().tppId("tpp-kc-fail").entityId(entityId).businessName(businessName).build()));
-        when(keycloakClientService.createKeycloakClient(entityId, entityId, businessName))
+        when(keycloakClientService.createKeycloakClient(eq(entityId), eq(entityId), any(), eq(businessName)))
                 .thenReturn(Mono.error(new ExternalServiceException("KEYCLOAK", "createClient", "timeout")));
 
         StepVerifier.create(tppService.createTppKeycloakClient(entityId))
@@ -1073,7 +1073,7 @@ public class TppServiceImplTest {
         tppService.getTppCredentials(entityId).block();
 
         verify(keycloakClientService, never()).getPagopaClientCredentials(anyString());
-        verify(keycloakClientService, never()).createKeycloakClient(anyString(), any(), any());
+        verify(keycloakClientService, never()).createKeycloakClient(anyString(), any(), any(), any());
         verify(keycloakClientService, never()).deleteKeycloakClient(anyString());
     }
 
@@ -1328,7 +1328,7 @@ public class TppServiceImplTest {
         tppService.patchTpp(entityId, patchDTO).block();
 
         verify(keycloakClientService, never()).getPagopaClientCredentials(anyString());
-        verify(keycloakClientService, never()).createKeycloakClient(anyString(), any(), any());
+        verify(keycloakClientService, never()).createKeycloakClient(anyString(), any(), any(), any());
         verify(keycloakClientService, never()).deleteKeycloakClient(anyString());
     }
 
@@ -1360,7 +1360,7 @@ public class TppServiceImplTest {
 
         verify(tppConnector, times(1)).updateTppState(requestDto);
         verify(keycloakClientService, never()).getPagopaClientCredentials(anyString());
-        verify(keycloakClientService, never()).createKeycloakClient(anyString(), any(), any());
+        verify(keycloakClientService, never()).createKeycloakClient(anyString(), any(), any(), any());
         verify(keycloakClientService, never()).deleteKeycloakClient(anyString());
     }
 
@@ -1402,7 +1402,7 @@ public class TppServiceImplTest {
 
         verify(tppConnector, times(1)).updateTppIsPaymentEnabled(tppId, requestDto);
         verify(keycloakClientService, never()).getPagopaClientCredentials(anyString());
-        verify(keycloakClientService, never()).createKeycloakClient(anyString(), any(), any());
+        verify(keycloakClientService, never()).createKeycloakClient(anyString(), any(), any(), any());
         verify(keycloakClientService, never()).deleteKeycloakClient(anyString());
     }
 

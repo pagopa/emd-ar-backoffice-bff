@@ -1,7 +1,11 @@
 package it.gov.pagopa.emd.ar.backoffice.connector.message;
 
 import java.net.URI;
+import java.util.Map;
+
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -10,12 +14,15 @@ import org.springframework.web.util.UriBuilder;
 
 import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageSearchResponseDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.config.WebClientRetrySpecs;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageDTOV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.SendResponseDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ExternalServiceException;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.InvalidSearchFieldException;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ResourceNotFoundException;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.TooManyRequestsException;
+import jakarta.validation.ValidationException;
 import lombok.extern.slf4j.Slf4j;
-import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageDTOV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.ResponseMessageDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageSearchParameterV1;
 import reactor.core.Exceptions;
 import reactor.core.publisher.Mono;
@@ -26,6 +33,10 @@ public class MessageCoreConnectorImpl implements MessageCoreConnector {
     
     private static final String SEARCH_MESSAGE_PATH     = "/emd/message-core/search";
     private static final String MESSAGE_BY_ID_PATH      = "/emd/message-core/{entityId}/{messageId}";
+    private static final String SEND_MESSAGE_PATH       = "/emd/message-core/sendMessage";
+
+    private static final ParameterizedTypeReference<Map<String, Object>> UPSTREAM_ERROR_TYPE =
+            new ParameterizedTypeReference<>() { };
 
     private final WebClient webClient;
 
@@ -145,7 +156,7 @@ public class MessageCoreConnectorImpl implements MessageCoreConnector {
      * <p>Safe to retry with {@link WebClientRetrySpecs#transientNetwork()} — GET is idempotent.</p>
      */
     @Override
-    public Mono<MessageDTOV1> getMessageByEntityIdAndMessageId(String entityId, String messageId) {
+    public Mono<ResponseMessageDTOV1> getMessageByEntityIdAndMessageId(String entityId, String messageId) {
         return webClient.get()
                 .uri(MESSAGE_BY_ID_PATH, entityId, messageId)
                 .retrieve()
@@ -156,7 +167,7 @@ public class MessageCoreConnectorImpl implements MessageCoreConnector {
                                 String errorMessage = String.format("id %s for entity %s", messageId, entityId);
                                 return Mono.error(new ResourceNotFoundException("MESSAGE", errorMessage));
                             }))
-                .bodyToMono(MessageDTOV1.class)
+                .bodyToMono(ResponseMessageDTOV1.class)
                 .retryWhen(WebClientRetrySpecs.transientNetwork())
                 .onErrorMap(Throwable.class, ex -> {
                     if (ex instanceof ResourceNotFoundException || ex instanceof ExternalServiceException) {
@@ -219,6 +230,60 @@ public class MessageCoreConnectorImpl implements MessageCoreConnector {
                 .doOnError(ex -> log.error(
                     "[MESSAGE-CONNECTOR] DELETE {} failed for entityId={} and messageId={}: {}",
                     MESSAGE_BY_ID_PATH, entityId, messageId, ex.getMessage()));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Sends a {@code POST /emd/message-core/sendMessage} to the remote emd-message-core service.
+     * HTTP 200 ({@code OK}) and HTTP 202 ({@code NO_CHANNELS_ENABLED}) are both successful outcomes.</p>
+     *
+     * <p>HTTP 400 is mapped to {@link ValidationException} carrying the upstream validation
+     * message, HTTP 429 to {@link TooManyRequestsException}, everything else to
+     * {@link ExternalServiceException}.</p>
+     *
+     * <p>POST is not idempotent (the message would be enqueued twice), so only
+     * {@link WebClientRetrySpecs#connectFailureOnly()} is applied.</p>
+     */
+    @Override
+    public Mono<SendResponseDTOV1> sendMessage(MessageDTOV1 messageDTO) {
+        return webClient.post()
+                .uri(SEND_MESSAGE_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(messageDTO)
+                .retrieve()
+                .onStatus(status -> status.value() == 400, response ->
+                        response.bodyToMono(UPSTREAM_ERROR_TYPE)
+                                .map(body -> String.valueOf(body.getOrDefault("message", "Invalid request")))
+                                .onErrorResume(ex -> Mono.just("Invalid request"))
+                                .defaultIfEmpty("Invalid request")
+                                .flatMap(message -> Mono.error(new ValidationException(
+                                        "Message core rejected the message: " + message))))
+                .onStatus(status -> status.value() == 429, response ->
+                        response.bodyToMono(String.class)
+                                .defaultIfEmpty("429 Too Many Requests")
+                                .flatMap(body -> Mono.error(new TooManyRequestsException(body))))
+                .bodyToMono(SendResponseDTOV1.class)
+                .retryWhen(WebClientRetrySpecs.connectFailureOnly())
+                .onErrorMap(Throwable.class, ex -> {
+                    if (ex instanceof ValidationException || ex instanceof TooManyRequestsException
+                            || ex instanceof ExternalServiceException) {
+                        return ex;
+                    }
+
+                    Throwable cause = Exceptions.unwrap(ex);
+
+                    if (cause instanceof WebClientResponseException wce) {
+                        String errorBody = wce.getResponseBodyAsString();
+                        return new ExternalServiceException("MESSAGE_SERVICE", "sendMessage",
+                                errorBody.isBlank() ? wce.getStatusCode().toString() : errorBody);
+                    }
+
+                    return new ExternalServiceException("MESSAGE_SERVICE", "sendMessage", cause.getMessage());
+                })
+                .doOnError(ex -> log.error(
+                    "[MESSAGE-CONNECTOR] POST {} failed for messageId={}: {}",
+                    SEND_MESSAGE_PATH, messageDTO.getMessageId(), ex.getMessage()));
     }
 
 }

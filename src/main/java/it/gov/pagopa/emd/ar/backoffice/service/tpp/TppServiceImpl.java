@@ -81,7 +81,7 @@ public class TppServiceImpl implements TppService {
                     }
                     String keycloakClientId = resolveKeycloakClientId(tppResponse);
                     log.info("[AR-BFF][TPP_CREATE] TPP persisted with id={}. Creating Keycloak client with clientId={}.", tppId, keycloakClientId);
-                    return keycloakClientService.createKeycloakClient(keycloakClientId, entityId, tppDTO.getBusinessName())
+                    return keycloakClientService.createKeycloakClient(keycloakClientId, entityId, tppId, tppDTO.getBusinessName())
                             .onErrorResume(ex -> compensateDelete(tppId, ex))
                             .thenReturn(tppResponse);
                 })
@@ -170,7 +170,7 @@ public class TppServiceImpl implements TppService {
                     String keycloakClientId = resolveKeycloakClientId(response);
                     log.info("[AR-BFF][TPP_PAGOPA_CREDENTIALS_CREATE] Resolved tppId={}, keycloakClientId={} for entityId={}",
                             response.getTppId(), keycloakClientId, entityId);
-                    return keycloakClientService.createKeycloakClient(keycloakClientId, entityId, response.getBusinessName());
+                    return keycloakClientService.createKeycloakClient(keycloakClientId, entityId, response.getTppId(), response.getBusinessName());
                 })
                 .then()
                 .doOnSuccess(v -> log.info("[AR-BFF][TPP_PAGOPA_CREDENTIALS_CREATE] Keycloak client available for entityId={}", entityId))

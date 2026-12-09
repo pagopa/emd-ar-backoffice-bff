@@ -10,15 +10,17 @@ public interface KeycloakClientService {
 
     /**
      * Creates a new confidential OIDC client in Keycloak, associates its service-account user
-     * with the configured TPP group, and attaches a hardcoded-claim protocol mapper so that
-     * every token issued for this client carries the TPP {@code entityId} as a claim.
+     * with the configured TPP group, and attaches hardcoded-claim protocol mappers so that
+     * every token issued for this client carries the TPP {@code entityId} in the {@code sub}
+     * claim and the TPP {@code tppId} in the {@code tppId} claim.
      *
-     * @param clientId     the identifier for the new Keycloak client (typically the TPP ID)
-     * @param entityId     the TPP entity ID to embed as a hardcoded claim in the client's token mapper
+     * @param clientId     the identifier for the new Keycloak client
+     * @param entityId     the TPP entity ID, embedded as the {@code sub} claim
+     * @param tppId        the TPP ID, embedded as the {@code tppId} claim
      * @param businessName the human-readable TPP business name used as the Keycloak client display name
      * @return {@code Mono<String>} emitting the {@code clientId} upon successful creation
      */
-    Mono<String> createKeycloakClient(String clientId, String entityId, String businessName);
+    Mono<String> createKeycloakClient(String clientId, String entityId, String tppId, String businessName);
 
     /**
      * Deletes the Keycloak OIDC client identified by the given {@code clientId} (i.e. the TPP ID).

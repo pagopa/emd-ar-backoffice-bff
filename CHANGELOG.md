@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.20.0](https://github.com/pagopa/emd-ar-backoffice-bff/compare/v0.19.0...v0.20.0) (2026-12-04)
+
+
+### Features
+
+* [MMC-1575] Update DTO ([#97](https://github.com/pagopa/emd-ar-backoffice-bff/issues/97)) ([0189aab](https://github.com/pagopa/emd-ar-backoffice-bff/commit/0189aab70be071d0e49c93f24b0361dd4b43fe8c))
+* [MMC-1577] Update sub field for keycloak clients ([#98](https://github.com/pagopa/emd-ar-backoffice-bff/issues/98)) ([2be3174](https://github.com/pagopa/emd-ar-backoffice-bff/commit/2be31747bb5e9eaa00af09c53b9baf324d840290))
+
 ## [0.19.0](https://github.com/pagopa/emd-ar-backoffice-bff/compare/v0.18.0...v0.19.0) (2026-12-02)
 
 

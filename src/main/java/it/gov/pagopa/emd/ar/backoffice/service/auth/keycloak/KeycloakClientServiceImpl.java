@@ -77,7 +77,7 @@ public class KeycloakClientServiceImpl extends AbstractKeycloakService implement
 
     /** {@inheritDoc} */
     @Override
-    public Mono<String> createKeycloakClient(String clientId, String entityId, String businessName) {
+    public Mono<String> createKeycloakClient(String clientId, String entityId, String tppId, String businessName) {
         log.info("[AR-BFF][CREATE_CLIENT] Starting process for clientId={}", clientId);
 
         return tokenService.getManagerToken()
@@ -89,7 +89,8 @@ public class KeycloakClientServiceImpl extends AbstractKeycloakService implement
                             }
                             return Mono.when(
                                     linkClientToGroup(adminToken, resolution.internalId(), clientId),
-                                    addEntityIdMapper(adminToken, resolution.internalId(), entityId),
+                                    addHardcodedClaimMappers(adminToken, resolution.internalId(),
+                                            Map.of("sub", entityId, "tppId", tppId)),
                                     moveServiceAccountScopeToOptional(adminToken, resolution.internalId())
                             ).onErrorResume(ex ->
                                     compensateDeleteKcClient(adminToken, resolution.internalId(), clientId, ex)
@@ -375,17 +376,45 @@ public class KeycloakClientServiceImpl extends AbstractKeycloakService implement
     }
 
     /**
-     * Adds a hardcoded-claim protocol mapper to the given client so that every token it
-     * issues carries the TPP {@code entityId} as a top-level JSON claim named
-     * {@code "entityId"} in the access token, ID token, and userinfo endpoint.
+     * Adds hardcoded-claim protocol mappers to the given client in a single call
+     * ({@code POST .../protocol-mappers/add-models}), so that every token it issues carries
+     * each entry of {@code claims} as a top-level JSON claim (key = claim name, value = claim
+     * value) in the access token, ID token, and userinfo endpoint. Used for {@code sub}
+     * (entityId) and {@code tppId}.
      *
-     * <p>The operation is <strong>idempotent</strong>: a 409 Conflict response (mapper
-     * already exists) is silently ignored, keeping the whole TPP creation flow safe to retry.
+     * <p>Mappers are only added to newly created clients, so a 409 Conflict is not expected;
+     * if it happens it is logged and ignored to keep the TPP creation flow safe to retry.
+     * Note: with {@code add-models} a 409 may mean that none of the mappers were applied.
      */
-    private Mono<Void> addEntityIdMapper(String adminToken, String internalClientId, String entityId) {
+    private Mono<Void> addHardcodedClaimMappers(String adminToken, String internalClientId, Map<String, String> claims) {
+        List<Map<String, Object>> mappers = claims.entrySet().stream()
+                .map(entry -> buildHardcodedClaimMapper(entry.getKey(), entry.getValue()))
+                .toList();
+
+        return webClient.post()
+                .uri(adminUri("/clients/{clientId}/protocol-mappers/add-models", internalClientId))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(mappers)
+                .retrieve()
+                .onStatus(status -> status.isError() && status.value() != 409, response ->
+                        response.bodyToMono(String.class)
+                                .flatMap(body -> handleKeycloakError("addHardcodedClaimMappers", body)))
+                .onStatus(status -> status.value() == 409, response ->
+                        response.bodyToMono(String.class)
+                                .doOnNext(body -> log.warn(
+                                        "[AR-BFF][CREATE_CLIENT] claim mappers {} already exist " +
+                                        "for internalClientId={}, skipping", claims.keySet(), internalClientId))
+                                .then(Mono.<Throwable>empty()))
+                .toBodilessEntity()
+                .retryWhen(WebClientRetrySpecs.connectFailureOnly())
+                .then();
+    }
+
+    private Map<String, Object> buildHardcodedClaimMapper(String claimName, String claimValue) {
         Map<String, Object> config = new HashMap<>();
-        config.put("claim.value", entityId);
-        config.put("claim.name", "entityId");
+        config.put("claim.value", claimValue);
+        config.put("claim.name", claimName);
         config.put("jsonType.label", "String");
         config.put("id.token.claim", "true");
         config.put("access.token.claim", "true");
@@ -393,32 +422,13 @@ public class KeycloakClientServiceImpl extends AbstractKeycloakService implement
         config.put("access.tokenResponse.claim", "false");
 
         Map<String, Object> mapper = new HashMap<>();
-        mapper.put("name", "entityId");
+        mapper.put("name", claimName);
         mapper.put("protocol", "openid-connect");
         mapper.put("protocolMapper", "oidc-hardcoded-claim-mapper");
         mapper.put("consentRequired", false);
         mapper.put("config", config);
-
-        return webClient.post()
-                .uri(adminUri("/clients/{clientId}/protocol-mappers/models", internalClientId))
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(mapper)
-                .retrieve()
-                .onStatus(status -> status.isError() && status.value() != 409, response ->
-                        response.bodyToMono(String.class)
-                                .flatMap(body -> handleKeycloakError("addEntityIdMapper", body)))
-                .onStatus(status -> status.value() == 409, response ->
-                        response.bodyToMono(String.class)
-                                .doOnNext(body -> log.warn(
-                                        "[AR-BFF][CREATE_CLIENT] entityId mapper already exists " +
-                                        "for internalClientId={}, skipping", internalClientId))
-                                .then(Mono.<Throwable>empty()))
-                .toBodilessEntity()
-                .retryWhen(WebClientRetrySpecs.connectFailureOnly())
-                .then();
+        return mapper;
     }
-
     /**
      * Moves the {@code service_account} client scope from default to optional on the newly created
      * client. Keycloak automatically re-assigns it as a default scope when

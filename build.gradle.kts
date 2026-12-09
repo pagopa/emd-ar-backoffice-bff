@@ -98,6 +98,10 @@ dependencies {
   implementation("tools.jackson.core:jackson-core:$jackson3CoreVersion")
   implementation("com.fasterxml.jackson.core:jackson-core:$jackson2CoreVersion")
 
+  // Jackson 2 is still used by the Keycloak services and JSON configuration.
+  implementation("com.fasterxml.jackson.core:jackson-databind:$jackson2CoreVersion")
+  implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:$jackson2CoreVersion")
+
   implementation("io.micrometer:context-propagation")
   implementation("io.micrometer:micrometer-tracing-bridge-otel")
 

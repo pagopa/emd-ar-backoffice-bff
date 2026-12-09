@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.21.0](https://github.com/pagopa/emd-ar-backoffice-bff/compare/v0.20.0...v0.21.0) (2026-12-09)
+
+
+### Features
+
+* [MMC-1512] Add send message ([#96](https://github.com/pagopa/emd-ar-backoffice-bff/issues/96)) ([4bdbd1e](https://github.com/pagopa/emd-ar-backoffice-bff/commit/4bdbd1e477c75a6f782fff1fa70f0629903572ca))
+
+
+### Bug Fixes
+
+* [MMC-1522] Change regex of urls of create and patch PSP ([#100](https://github.com/pagopa/emd-ar-backoffice-bff/issues/100)) ([62aece0](https://github.com/pagopa/emd-ar-backoffice-bff/commit/62aece09d863f9f4c60aa834c3c3ea04bf45ce7b))
+* **deps:** bump the non-major-updates group across 1 directory with 14 updates ([#103](https://github.com/pagopa/emd-ar-backoffice-bff/issues/103)) ([76fb332](https://github.com/pagopa/emd-ar-backoffice-bff/commit/76fb3321fa4f9cb341b644ce6dae72e88d4faca6))
+
 ## [0.20.0](https://github.com/pagopa/emd-ar-backoffice-bff/compare/v0.19.0...v0.20.0) (2026-12-04)
 
 

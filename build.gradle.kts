@@ -5,14 +5,14 @@ import org.gradle.api.tasks.testing.logging.TestLogEvent
 
 plugins {
   java
-  id("org.springframework.boot") version "4.1.0"
+  id("org.springframework.boot") version "4.2.0"
   id("io.spring.dependency-management") version "1.1.7"
   jacoco
-  id("org.sonarqube") version "7.2.3.7755"
-  id("com.github.ben-manes.versions") version "0.53.0"
-  id("org.openapi.generator") version "7.20.0"
+  id("org.sonarqube") version "7.6.0.18749"
+  id("com.github.ben-manes.versions") version "0.67.0"
+  id("org.openapi.generator") version "7.28.0"
   id("com.gorylenko.gradle-git-properties") version "4.0.1"
-  id("com.github.jk1.dependency-license-report") version "3.1.1"
+  id("com.github.jk1.dependency-license-report") version "3.1.6"
 }
 
 group = "it.gov.pagopa.emd.ar"
@@ -48,17 +48,17 @@ repositories {
   mavenCentral()
 }
 
-val springDocOpenApiVersion = "3.0.3"
+val springDocOpenApiVersion = "3.2.1"
 val janinoVersion = "3.1.12"
-val redissonVersion = "4.7.0"
-val openApiToolsVersion = "0.2.10"
-val micrometerVersion = "1.7.0"
+val redissonVersion = "4.8.0"
+val openApiToolsVersion = "0.2.13"
+val micrometerVersion = "1.8.0"
 val httpClientVersion = "5.6"
 val httpCoreVersion = "5.4.1"
 
 // fix cve
-val jackson2CoreVersion = "2.22.0"
-val jackson3CoreVersion = "3.2.0"
+val jackson2CoreVersion = "2.23.0"
+val jackson3CoreVersion = "3.3.0"
 
 dependencies {
 
@@ -71,8 +71,8 @@ dependencies {
 
 
   // JWT token
-  implementation("com.auth0:java-jwt:4.5.2")
-  implementation("com.auth0:jwks-rsa:0.24.1")
+  implementation("com.auth0:java-jwt:4.6.2")
+  implementation("com.auth0:jwks-rsa:0.24.2")
 
 
   // Monitoring

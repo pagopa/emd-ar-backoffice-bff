@@ -185,4 +185,28 @@ class UtilitiesTest {
         Assertions.assertEquals("error-parsing-token", result);
     }
 
+    /**
+     * inputSanitization sostituisce \n e \r con uno spazio per evitare log injection.
+     */
+    @Test
+    void testInputSanitization_ReplacesLineBreaks() {
+        Assertions.assertEquals("MSG 123 ", Utilities.inputSanitization("MSG\n123\r"));
+    }
+
+    /**
+     * inputSanitization lascia invariata una stringa senza a capo.
+     */
+    @Test
+    void testInputSanitization_NoLineBreaks_Unchanged() {
+        Assertions.assertEquals("MSG-123", Utilities.inputSanitization("MSG-123"));
+    }
+
+    /**
+     * inputSanitization su null ritorna il placeholder di warning.
+     */
+    @Test
+    void testInputSanitization_Null_ReturnsWarningPlaceholder() {
+        Assertions.assertEquals("[EMD][WARNING] Null log", Utilities.inputSanitization(null));
+    }
+
 }

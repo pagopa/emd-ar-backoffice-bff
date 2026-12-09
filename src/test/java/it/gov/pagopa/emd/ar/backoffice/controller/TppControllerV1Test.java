@@ -1114,10 +1114,10 @@ class TppControllerV1Test {
 
     // ── testAuthConnection ────────────────────────────────────────────────────
     /**
-     * GET /emd/backoffice/api/v1/tpp/{tppId}/network/connection/test — happy path -> 200 OK
+     * GET /emd/backoffice/api/v1/tpp/{tppId}/network/connection/test — happy path -> 202 Accepted
      */
     @Test
-    void testAuthConnection_Success_Returns200WithDTO() {
+    void testAuthConnection_Success_Returns202WithDTO() {
         String tppId = "tpp-test-123";
         
         // Prepariamo il DTO strutturato invece della Map
@@ -1133,7 +1133,7 @@ class TppControllerV1Test {
         webTestClient.get()
                 .uri("/emd/backoffice/api/v1/tpp/" + tppId + "/network/connection/test")
                 .exchange()
-                .expectStatus().isOk()
+                .expectStatus().isAccepted()
                 .expectHeader().contentType(MediaType.APPLICATION_JSON_VALUE)
                 .expectBody()
                 .jsonPath("$.status").isEqualTo("SUCCESS")
@@ -1143,10 +1143,10 @@ class TppControllerV1Test {
 
     /**
      * GET .../network/connection/test — Caso di fallimento tecnico (es. timeout) 
-     * Ora deve restituire comunque 200 OK ma con status FAILURE nel corpo.
+     * Ora deve restituire comunque 202 Accepted ma con status FAILURE nel corpo.
      */
     @Test
-    void testAuthConnection_ServiceError_Returns200WithFailureDTO() {
+    void testAuthConnection_ServiceError_Returns202WithFailureDTO() {
         String tppId = "tpp-test-fail";
         
         // Prepariamo il DTO che rappresenta il fallimento (quello che ora viene generato dal Connector/Service)
@@ -1164,7 +1164,7 @@ class TppControllerV1Test {
         webTestClient.get()
                 .uri("/emd/backoffice/api/v1/tpp/" + tppId + "/network/connection/test")
                 .exchange()
-                .expectStatus().isOk()
+                .expectStatus().isAccepted()
                 .expectHeader().contentType(MediaType.APPLICATION_JSON_VALUE)
                 .expectBody()
                 .jsonPath("$.status").isEqualTo("FAILURE")

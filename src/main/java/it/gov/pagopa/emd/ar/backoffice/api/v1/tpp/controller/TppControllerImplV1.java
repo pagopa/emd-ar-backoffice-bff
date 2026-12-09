@@ -179,7 +179,7 @@ public class TppControllerImplV1 implements TppControllerV1 {
     public Mono<ResponseEntity<TppConnectionResponseDTOV1>> testAuthConnection(String tppId) {
         log.info("[AR-BFF][TPP_AUTH_TEST] Request received - Initiating connection test for tppId={}", tppId);
         return tppService.testAuthConnection(tppId)
-                .map(ResponseEntity::ok);
+                .map(result -> ResponseEntity.accepted().body(result));
     }
 
     /** {@inheritDoc} */

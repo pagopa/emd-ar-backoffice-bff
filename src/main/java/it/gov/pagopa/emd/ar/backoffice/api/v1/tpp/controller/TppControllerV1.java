@@ -344,10 +344,10 @@ public interface TppControllerV1 {
      * <p>This endpoint orchestrates a real-time test toward the TPP's authorization server.
      *  It returns a structured response capturing both successes and failures. Connectivity 
      *  issues, timeouts, or upstream errors are encapsulated within the response body 
-     *  with a FAILURE status, ensuring a consistent HTTP 200 response.</p>
+     *  with a FAILURE status, ensuring a consistent HTTP 202 response.</p>
      *
      * @param tppId the unique identifier of the TPP
-     * @return {@code Mono<ResponseEntity<TppConnectionResponseDTOV1>>} the structured test result with HTTP 200
+     * @return {@code Mono<ResponseEntity<TppConnectionResponseDTOV1>>} the structured test result with HTTP 202
      */
     @GetMapping(value = "tpp/{tppId}/network/connection/test", produces = MediaType.APPLICATION_JSON_VALUE)
     Mono<ResponseEntity<TppConnectionResponseDTOV1>> testAuthConnection(@PathVariable("tppId") String tppId);

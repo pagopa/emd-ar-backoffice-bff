@@ -6,10 +6,15 @@ import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageStateV1;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ExternalServiceException;
 import it.gov.pagopa.common.utils.Utilities;
 import it.gov.pagopa.emd.ar.backoffice.api.handler.ControllerExceptionHandler;
-import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageDTOV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.ResponseMessageDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageSearchParameterV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageDTOV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.SendResponseDTOV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.WorkflowTypeV1;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ResourceNotFoundException;
+import it.gov.pagopa.emd.ar.backoffice.domain.exception.TooManyRequestsException;
 import it.gov.pagopa.emd.ar.backoffice.service.message.MessageCoreService;
+import jakarta.validation.ValidationException;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -146,13 +151,13 @@ public class MessageCoreControllerV1Test {
     // ── getMessageByEntityIdAndMessageId ─────────────────────────────────────────────────
 
     /**
-     * GET /emd/message-core/{entityId}/{messageId} — happy path → 200 OK con restituzione del MessageDTOV1.
+     * GET /emd/message-core/{entityId}/{messageId} — happy path → 200 OK con restituzione del ResponseMessageDTOV1.
      */
     @Test
     void getMessageByEntityIdAndMessageId_Success() {
         String entityId = "entity-123";
         String messageId = "msg-123";
-        MessageDTOV1 mockDto = new MessageDTOV1();
+        ResponseMessageDTOV1 mockDto = new ResponseMessageDTOV1();
         
         when(messageService.getMessageByEntityIdAndMessageId(entityId, messageId))
                 .thenReturn(Mono.just(mockDto));
@@ -163,7 +168,7 @@ public class MessageCoreControllerV1Test {
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().contentType(MediaType.APPLICATION_JSON)
-                .expectBody(MessageDTOV1.class);
+                .expectBody(ResponseMessageDTOV1.class);
 
         verify(messageService, times(1)).getMessageByEntityIdAndMessageId(entityId, messageId);
     }
@@ -261,5 +266,195 @@ public class MessageCoreControllerV1Test {
                 .uri("/emd/backoffice/api/v1/message-core/{entityId}/{messageId}", entityId, messageId)
                 .exchange()
                 .expectStatus().is5xxServerError();
+    }
+
+    // ── sendMessage ──────────────────────────────────────────────────────────
+
+    private static final String SEND_MESSAGE_URL = "/emd/backoffice/api/v1/message-core/message";
+
+    private static MessageDTOV1 validMessage() {
+        return MessageDTOV1.builder()
+                .messageId("MSG-123")
+                .recipientId("RSSMRA85T10A562S")
+                .triggerDateTime("2026-12-01T10:00:00Z")
+                .senderDescription("Comune di Test")
+                .messageUrl("https://example.com/message")
+                .originId("IUN-123")
+                .title("Titolo")
+                .content("Contenuto del messaggio")
+                .workflowType(WorkflowTypeV1.DIGITAL)
+                .build();
+    }
+
+    /**
+     * POST sendMessage — outcome OK → 200 con body inoltrato e DTO passato invariato al service.
+     */
+    @Test
+    void sendMessage_OutcomeOk_Returns200() {
+        MessageDTOV1 message = validMessage();
+        when(messageService.sendMessage(any(MessageDTOV1.class)))
+                .thenReturn(Mono.just(new SendResponseDTOV1("OK")));
+
+        webTestClient.post()
+                .uri(SEND_MESSAGE_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(message)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.outcome").isEqualTo("OK");
+
+        ArgumentCaptor<MessageDTOV1> captor = ArgumentCaptor.forClass(MessageDTOV1.class);
+        verify(messageService).sendMessage(captor.capture());
+        Assertions.assertEquals(message, captor.getValue());
+    }
+
+    /**
+     * POST sendMessage — outcome NO_CHANNELS_ENABLED → 202 Accepted.
+     */
+    @Test
+    void sendMessage_OutcomeNoChannelsEnabled_Returns202() {
+        when(messageService.sendMessage(any(MessageDTOV1.class)))
+                .thenReturn(Mono.just(new SendResponseDTOV1("NO_CHANNELS_ENABLED")));
+
+        webTestClient.post()
+                .uri(SEND_MESSAGE_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(validMessage())
+                .exchange()
+                .expectStatus().isAccepted()
+                .expectBody()
+                .jsonPath("$.outcome").isEqualTo("NO_CHANNELS_ENABLED");
+    }
+
+    /**
+     * POST sendMessage — associatedPayment null nel JSON → deserializzato come false.
+     */
+    @Test
+    void sendMessage_NullAssociatedPayment_DefaultsToFalse() {
+        when(messageService.sendMessage(any(MessageDTOV1.class)))
+                .thenReturn(Mono.just(new SendResponseDTOV1("OK")));
+
+        String body = """
+                {"messageId":"MSG-123","recipientId":"RSSMRA85T10A562S","triggerDateTime":"2026-12-01T10:00:00Z",
+                 "senderDescription":"Comune di Test","messageUrl":"https://example.com/message","originId":"IUN-123",
+                 "title":"Titolo","content":"Contenuto","associatedPayment":null,"workflowType":"DIGITAL"}
+                """;
+
+        webTestClient.post()
+                .uri(SEND_MESSAGE_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .exchange()
+                .expectStatus().isOk();
+
+        ArgumentCaptor<MessageDTOV1> captor = ArgumentCaptor.forClass(MessageDTOV1.class);
+        verify(messageService).sendMessage(captor.capture());
+        Assertions.assertEquals(Boolean.FALSE, captor.getValue().getAssociatedPayment());
+    }
+
+    /**
+     * POST sendMessage — campo obbligatorio composto solo da spazi Unicode → 400, il service non viene chiamato.
+     */
+    @Test
+    void sendMessage_BlankUnicodeTitle_Returns400() {
+        MessageDTOV1 message = validMessage().toBuilder().title("\u00A0\u200B").build();
+
+        webTestClient.post()
+                .uri(SEND_MESSAGE_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(message)
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("BAD_REQUEST")
+                .jsonPath("$.message").value(String.class,
+                        m -> Assertions.assertTrue(m.contains("The title field is required")));
+
+        verifyNoInteractions(messageService);
+    }
+
+    /**
+     * POST sendMessage — workflowType ANALOG senza analogSchedulingDate → 400.
+     */
+    @Test
+    void sendMessage_AnalogWithoutSchedulingDate_Returns400() {
+        MessageDTOV1 message = validMessage().toBuilder()
+                .workflowType(WorkflowTypeV1.ANALOG)
+                .build();
+
+        webTestClient.post()
+                .uri(SEND_MESSAGE_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(message)
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.message").value(String.class,
+                        m -> Assertions.assertTrue(m.contains("analogSchedulingDate is required when workflowType is ANALOG")));
+
+        verifyNoInteractions(messageService);
+    }
+
+    /**
+     * POST sendMessage — body mancante → 400.
+     */
+    @Test
+    void sendMessage_MissingBody_Returns400() {
+        webTestClient.post()
+                .uri(SEND_MESSAGE_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .exchange()
+                .expectStatus().isBadRequest();
+
+        verifyNoInteractions(messageService);
+    }
+
+    /**
+     * POST sendMessage — message-core rifiuta il payload (ValidationException) → 400.
+     */
+    @Test
+    void sendMessage_UpstreamValidationError_Returns400() {
+        when(messageService.sendMessage(any(MessageDTOV1.class)))
+                .thenReturn(Mono.error(new ValidationException("Message core rejected the message: invalid")));
+
+        webTestClient.post()
+                .uri(SEND_MESSAGE_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(validMessage())
+                .exchange()
+                .expectStatus().isBadRequest();
+    }
+
+    /**
+     * POST sendMessage — throttling upstream → 429.
+     */
+    @Test
+    void sendMessage_TooManyRequests_Returns429() {
+        when(messageService.sendMessage(any(MessageDTOV1.class)))
+                .thenReturn(Mono.error(new TooManyRequestsException("throttled")));
+
+        webTestClient.post()
+                .uri(SEND_MESSAGE_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(validMessage())
+                .exchange()
+                .expectStatus().isEqualTo(429);
+    }
+
+    /**
+     * POST sendMessage — errore upstream → 502 Bad Gateway.
+     */
+    @Test
+    void sendMessage_UpstreamError_Returns502() {
+        when(messageService.sendMessage(any(MessageDTOV1.class)))
+                .thenReturn(Mono.error(new ExternalServiceException("MESSAGE_SERVICE", "sendMessage", "Upstream error")));
+
+        webTestClient.post()
+                .uri(SEND_MESSAGE_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(validMessage())
+                .exchange()
+                .expectStatus().isEqualTo(502);
     }
 }

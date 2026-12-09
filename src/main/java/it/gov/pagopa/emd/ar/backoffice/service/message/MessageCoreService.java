@@ -1,8 +1,10 @@
 package it.gov.pagopa.emd.ar.backoffice.service.message;
 
 import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageSearchResponseDTOV1;
-import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageDTOV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.ResponseMessageDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageSearchParameterV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageDTOV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.SendResponseDTOV1;
 import reactor.core.publisher.Mono;
 
 public interface MessageCoreService {
@@ -27,11 +29,11 @@ public interface MessageCoreService {
      *
      * @param entityId the entity ID
      * @param messageId the message ID
-     * @return {@code Mono<MessageDTOV1>} with the Message details if found,
+     * @return {@code Mono<ResponseMessageDTOV1>} with the Message details if found,
      *         or a {@link it.gov.pagopa.emd.ar.backoffice.domain.exception.ResourceNotFoundException}
      *         (HTTP 404) if no Message exists for that messageId
      */
-    Mono<MessageDTOV1> getMessageByEntityIdAndMessageId(String entityId, String messageId);
+    Mono<ResponseMessageDTOV1> getMessageByEntityIdAndMessageId(String entityId, String messageId);
 
     /**
      * Deletes a Message by entityId and messageId
@@ -41,4 +43,13 @@ public interface MessageCoreService {
      * @return a {@link Mono<Void>} that completes when the deletion is successful
      */
     Mono<Void> deleteMessage(String entityId, String messageId);
+
+    /**
+     * Sends a SEND courtesy message from the internal backoffice by submitting it to
+     * {@code POST /emd/message-core/sendMessage}, without generating a real legal notification.
+     *
+     * @param messageDTO the message to be sent
+     * @return {@code Mono<SendResponseDTOV1>} with the outcome returned by emd-message-core
+     */
+    Mono<SendResponseDTOV1> sendMessage(MessageDTOV1 messageDTO);
 }

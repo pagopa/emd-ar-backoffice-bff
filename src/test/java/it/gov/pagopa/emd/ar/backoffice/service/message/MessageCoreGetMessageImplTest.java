@@ -1,6 +1,6 @@
 package it.gov.pagopa.emd.ar.backoffice.service.message;
 
-import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.MessageDTOV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.message.dto.ResponseMessageDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.connector.message.MessageCoreConnector;
 import it.gov.pagopa.emd.ar.backoffice.connector.tpp.TppConnector;
 import it.gov.pagopa.emd.ar.backoffice.connector.tpp.dto.TppEntityIdResponse;
@@ -39,7 +39,7 @@ public class MessageCoreGetMessageImplTest {
     void getMessageByEntityIdAndMessageId_NoEntityId_ReturnsMessageAndSkipsTppCall() {
         String messageId = "msg-123";
         String entityId = "entity-456";
-        MessageDTOV1 expectedDto = new MessageDTOV1();
+        ResponseMessageDTOV1 expectedDto = new ResponseMessageDTOV1();
         expectedDto.setMessageId(messageId);
         expectedDto.setEntityId("   "); // Simuliamo una stringa blank
         
@@ -63,7 +63,7 @@ public class MessageCoreGetMessageImplTest {
         String entityId = "entity-456";
         String tppBusinessName = "TPP S.p.A.";
 
-        MessageDTOV1 messageDto = new MessageDTOV1();
+        ResponseMessageDTOV1 messageDto = new ResponseMessageDTOV1();
         messageDto.setMessageId(messageId);
         messageDto.setEntityId(entityId);
 
@@ -96,7 +96,7 @@ public class MessageCoreGetMessageImplTest {
         String messageId = "msg-123";
         String entityId = "entity-456";
         
-        MessageDTOV1 messageDto = new MessageDTOV1();
+        ResponseMessageDTOV1 messageDto = new ResponseMessageDTOV1();
         messageDto.setMessageId(messageId);
         messageDto.setEntityId(entityId);
         

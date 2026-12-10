@@ -407,7 +407,7 @@ public class KeycloakUserService extends AbstractKeycloakService {
      * @param search the raw search term, may be {@code null}
      * @return the "contains" search term, or {@code null} when no meaningful term is provided
      */
-    static String toContainsSearch(String search) {
+    private static String toContainsSearch(String search) {
         if (search == null) {
             return null;
         }

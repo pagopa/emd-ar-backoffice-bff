@@ -378,10 +378,11 @@ public class KeycloakUserService extends AbstractKeycloakService {
         
         int safeFirst = (first != null && first >= 0) ? first : 0;
         int safeMax = normalizePageSize(max != null ? max : defaultPageSize);
+        String containsSearch = toContainsSearch(search);
 
-        // Retrieve users list and count in parallel
-        Mono<List<KeycloakUserDTOV1>> usersListMono = getUsersWithRoles(adminToken, search, safeFirst, safeMax);
-        Mono<Integer> countMono = countUsers(adminToken, search);
+        // Retrieve users list and count in parallel (same search term, so that total and page stay consistent)
+        Mono<List<KeycloakUserDTOV1>> usersListMono = getUsersWithRoles(adminToken, containsSearch, safeFirst, safeMax);
+        Mono<Integer> countMono = countUsers(adminToken, containsSearch);
 
         return Mono.zip(usersListMono, countMono)
                 .map(tuple -> UserPageResponseDTOV1.builder()
@@ -390,6 +391,31 @@ public class KeycloakUserService extends AbstractKeycloakService {
                         .first(safeFirst)
                         .max(safeMax)
                         .build());
+    }
+
+    /**
+     * Converts the user-provided search term into a Keycloak "contains" search.
+     *
+     * <p>The Keycloak Admin API {@code search} parameter is prefix-based by default
+     * ({@code foo} behaves like {@code foo*}), so a term such as {@code pagopa} would not match
+     * {@code mario.rossi@pagopa.it}. Wrapping the term as {@code *foo*} enables a "like" search
+     * on username, first name, last name and email.</p>
+     *
+     * <p>Keycloak special characters ({@code *} wildcard and {@code "} exact-match quotes) are
+     * stripped from the input so that users cannot alter the search semantics.</p>
+     *
+     * @param search the raw search term, may be {@code null}
+     * @return the "contains" search term, or {@code null} when no meaningful term is provided
+     */
+    static String toContainsSearch(String search) {
+        if (search == null) {
+            return null;
+        }
+        String cleaned = search.replace("*", "").replace("\"", "").trim();
+        if (cleaned.isEmpty()) {
+            return null;
+        }
+        return "*" + cleaned + "*";
     }
 
     /**

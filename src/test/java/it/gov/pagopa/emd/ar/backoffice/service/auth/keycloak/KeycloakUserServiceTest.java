@@ -476,5 +476,59 @@ class KeycloakUserServiceTest {
                 .verifyComplete();
     }
 
+    /**
+     * Calls {@code getPaginatedUsersWithRoles} with the given search term and returns the
+     * decoded query strings sent to Keycloak on {@code GET /users} and {@code GET /users/count}.
+     */
+    private List<String> captureUserSearchQueries(String search) {
+        List<String> queries = new CopyOnWriteArrayList<>();
+        ExchangeFunction exchange = routedExchange(request -> {
+            String path = request.url().getPath();
+            if (path.endsWith("/users/count")) {
+                queries.add(request.url().getQuery());
+                return ok("0");
+            } else if (path.endsWith("/users")) {
+                queries.add(request.url().getQuery());
+                return ok("[]");
+            }
+            return serverError();
+        });
+
+        StepVerifier.create(serviceWith(exchange).getPaginatedUsersWithRoles(ADMIN_TOKEN, search, 0, 5))
+                .expectNextCount(1)
+                .verifyComplete();
+        return queries;
+    }
+
+    @Test
+    void getPaginatedUsersWithRoles_SearchIsSentAsContainsOnListAndCount() {
+        List<String> queries = captureUserSearchQueries("pagopa");
+
+        assertThat(queries)
+                .hasSize(2)
+                .allSatisfy(q -> assertThat(q).contains("search=*pagopa*"));
+    }
+
+    @Test
+    void getPaginatedUsersWithRoles_SearchStripsKeycloakSpecialCharacters() {
+        List<String> queries = captureUserSearchQueries(" \"*ntt*\" ");
+
+        assertThat(queries)
+                .hasSize(2)
+                .allSatisfy(q -> assertThat(q).contains("search=*ntt*").doesNotContain("\""));
+    }
+
+    @Test
+    void getPaginatedUsersWithRoles_BlankOrWildcardOnlySearch_NoSearchParam() {
+        for (String search : new String[]{null, "", "   ", "*", "\"\""}) {
+            List<String> queries = captureUserSearchQueries(search);
+
+            assertThat(queries)
+                    .as("search=[%s]", search)
+                    .hasSize(2)
+                    .allSatisfy(q -> assertThat(q).doesNotContain("search="));
+        }
+    }
+
 }
 

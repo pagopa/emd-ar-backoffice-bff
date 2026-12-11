@@ -265,7 +265,9 @@ public interface TppService {
      * Performs a connectivity and authentication test for the specified TPP.
      *
      * @param tppId the identifier of the TPP
-     * @return {@code Mono<TppConnectionResponseDTOV1>} structured result of the test (SUCCESS or FAILURE)
+     * @return {@code Mono<TppConnectionResponseDTOV1>} structured result of the test (SUCCESS or FAILURE);
+     *         emits {@code ResourceNotFoundException} or {@code ExternalServiceException} when the test
+     *         cannot be executed
      */
     Mono<TppConnectionResponseDTOV1> testAuthConnection(String tppId);
 

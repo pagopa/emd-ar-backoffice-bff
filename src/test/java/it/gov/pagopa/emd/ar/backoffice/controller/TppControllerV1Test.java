@@ -1114,10 +1114,10 @@ class TppControllerV1Test {
 
     // ── testAuthConnection ────────────────────────────────────────────────────
     /**
-     * GET /emd/backoffice/api/v1/tpp/{tppId}/network/connection/test — happy path -> 202 Accepted
+     * GET /emd/backoffice/api/v1/tpp/{tppId}/network/connection/test — happy path -> 200 OK
      */
     @Test
-    void testAuthConnection_Success_Returns202WithDTO() {
+    void testAuthConnection_Success_Returns200WithDTO() {
         String tppId = "tpp-test-123";
         
         // Prepariamo il DTO strutturato invece della Map
@@ -1133,7 +1133,7 @@ class TppControllerV1Test {
         webTestClient.get()
                 .uri("/emd/backoffice/api/v1/tpp/" + tppId + "/network/connection/test")
                 .exchange()
-                .expectStatus().isAccepted()
+                .expectStatus().isOk()
                 .expectHeader().contentType(MediaType.APPLICATION_JSON_VALUE)
                 .expectBody()
                 .jsonPath("$.status").isEqualTo("SUCCESS")
@@ -1142,35 +1142,85 @@ class TppControllerV1Test {
     }
 
     /**
-     * GET .../network/connection/test — Caso di fallimento tecnico (es. timeout) 
-     * Ora deve restituire comunque 202 Accepted ma con status FAILURE nel corpo.
+     * GET .../network/connection/test — la TPP non risponde in tempo -> 504 Gateway Timeout
+     * con il dettaglio dell'esito nel body.
      */
     @Test
-    void testAuthConnection_ServiceError_Returns202WithFailureDTO() {
+    void testAuthConnection_Timeout_Returns504WithFailureDTO() {
         String tppId = "tpp-test-fail";
-        
-        // Prepariamo il DTO che rappresenta il fallimento (quello che ora viene generato dal Connector/Service)
+
         TppConnectionResponseDTOV1 failureResult = TppConnectionResponseDTOV1.builder()
                 .status("FAILURE")
                 .errorType("TIMEOUT")
-                .httpStatus(504)
                 .description("Request timed out")
                 .build();
 
-        // Mockiamo il service in modo che restituisca il DTO di fallimento
         when(tppService.testAuthConnection(eq(tppId)))
                 .thenReturn(Mono.just(failureResult));
 
         webTestClient.get()
                 .uri("/emd/backoffice/api/v1/tpp/" + tppId + "/network/connection/test")
                 .exchange()
-                .expectStatus().isAccepted()
+                .expectStatus().isEqualTo(504)
                 .expectHeader().contentType(MediaType.APPLICATION_JSON_VALUE)
                 .expectBody()
                 .jsonPath("$.status").isEqualTo("FAILURE")
                 .jsonPath("$.errorType").isEqualTo("TIMEOUT")
-                .jsonPath("$.httpStatus").isEqualTo(504)
                 .jsonPath("$.description").isEqualTo("Request timed out");
+    }
+
+    /**
+     * GET .../network/connection/test — la TPP risponde con errore o non è raggiungibile
+     * -> 502 Bad Gateway con il dettaglio dell'esito nel body.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"HTTP_ERROR", "NETWORK_ERROR"})
+    void testAuthConnection_TppError_Returns502WithFailureDTO(String errorType) {
+        String tppId = "tpp-test-fail";
+
+        TppConnectionResponseDTOV1 failureResult = TppConnectionResponseDTOV1.builder()
+                .status("FAILURE")
+                .errorType(errorType)
+                .httpStatus("HTTP_ERROR".equals(errorType) ? 401 : null)
+                .description("TPP error")
+                .build();
+
+        when(tppService.testAuthConnection(eq(tppId)))
+                .thenReturn(Mono.just(failureResult));
+
+        webTestClient.get()
+                .uri("/emd/backoffice/api/v1/tpp/" + tppId + "/network/connection/test")
+                .exchange()
+                .expectStatus().isEqualTo(502)
+                .expectBody()
+                .jsonPath("$.status").isEqualTo("FAILURE")
+                .jsonPath("$.errorType").isEqualTo(errorType);
+    }
+
+    /**
+     * GET .../network/connection/test — configurazione di autenticazione della TPP incompleta
+     * -> 409 Conflict con il dettaglio dell'esito nel body.
+     */
+    @Test
+    void testAuthConnection_ConfigError_Returns409WithFailureDTO() {
+        String tppId = "tpp-test-config";
+
+        TppConnectionResponseDTOV1 failureResult = TppConnectionResponseDTOV1.builder()
+                .status("FAILURE")
+                .errorType("CONFIG_ERROR")
+                .description("TPP authentication configuration is incomplete.")
+                .build();
+
+        when(tppService.testAuthConnection(eq(tppId)))
+                .thenReturn(Mono.just(failureResult));
+
+        webTestClient.get()
+                .uri("/emd/backoffice/api/v1/tpp/" + tppId + "/network/connection/test")
+                .exchange()
+                .expectStatus().isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.status").isEqualTo("FAILURE")
+                .jsonPath("$.errorType").isEqualTo("CONFIG_ERROR");
     }
 
     // ── validateTemplate ──────────────────────────────────────────────────────

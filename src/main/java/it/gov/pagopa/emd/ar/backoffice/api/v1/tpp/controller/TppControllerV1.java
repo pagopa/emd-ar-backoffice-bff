@@ -341,13 +341,24 @@ public interface TppControllerV1 {
     /**
      * Tests the connectivity and authentication for a specific TPP.
      * 
-     * <p>This endpoint orchestrates a real-time test toward the TPP's authorization server.
-     *  It returns a structured response capturing both successes and failures. Connectivity 
-     *  issues, timeouts, or upstream errors are encapsulated within the response body 
-     *  with a FAILURE status, ensuring a consistent HTTP 202 response.</p>
+     * <p>This endpoint orchestrates a real-time test toward the TPP's authorization server
+     * (BFF → emd-tpp → TPP). The HTTP status reflects the outcome of the test:</p>
+     * <ul>
+     *   <li>{@code 200 OK} – test succeeded ({@code status=SUCCESS}).</li>
+     *   <li>{@code 502 Bad Gateway} – the TPP answered with an error or could not be reached
+     *       ({@code errorType=HTTP_ERROR | NETWORK_ERROR}).</li>
+     *   <li>{@code 504 Gateway Timeout} – the test did not complete in time ({@code errorType=TIMEOUT}).</li>
+     *   <li>{@code 409 Conflict} – the TPP auth configuration is incomplete or invalid
+     *       ({@code errorType=CONFIG_ERROR}).</li>
+     * </ul>
+     * <p>In all the cases above the body is a {@link TppConnectionResponseDTOV1}.
+     * When the test cannot be executed at all, the standard {@code ErrorDTO} is returned instead:
+     * {@code 404} if the TPP does not exist, {@code 502} if emd-tpp fails or is unreachable.
+     * Clients can tell the two 502 cases apart by the body: {@code errorType} (TPP failure)
+     * vs {@code code} (emd-tpp failure).</p>
      *
      * @param tppId the unique identifier of the TPP
-     * @return {@code Mono<ResponseEntity<TppConnectionResponseDTOV1>>} the structured test result with HTTP 202
+     * @return {@code Mono<ResponseEntity<TppConnectionResponseDTOV1>>} the structured test result
      */
     @GetMapping(value = "tpp/{tppId}/network/connection/test", produces = MediaType.APPLICATION_JSON_VALUE)
     Mono<ResponseEntity<TppConnectionResponseDTOV1>> testAuthConnection(@PathVariable("tppId") String tppId);

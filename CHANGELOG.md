@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.1](https://github.com/pagopa/emd-ar-backoffice-bff/compare/v0.21.0...v0.21.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* [MMC-1465] Fix search user ([#104](https://github.com/pagopa/emd-ar-backoffice-bff/issues/104)) ([c6fdfe2](https://github.com/pagopa/emd-ar-backoffice-bff/commit/c6fdfe293fa033861dd003c5ad529455e636c910))
+
 ## [0.21.0](https://github.com/pagopa/emd-ar-backoffice-bff/compare/v0.20.0...v0.21.0) (2026-12-09)
 
 

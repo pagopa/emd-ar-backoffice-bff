@@ -1,6 +1,8 @@
 package it.gov.pagopa.emd.ar.backoffice.service.tpp;
 
 import it.gov.pagopa.emd.ar.backoffice.connector.tpp.TppConnectorImpl;
+import it.gov.pagopa.emd.ar.backoffice.domain.exception.ExternalServiceException;
+import it.gov.pagopa.emd.ar.backoffice.domain.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -17,10 +19,14 @@ import reactor.test.StepVerifier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.ConnectException;
 import java.net.URI;
 
 /**
  * Unit tests per il metodo testAuthConnection di {@link TppConnectorImpl}.
+ *
+ * <p>Distingue l'esito del test verso la TPP (restituito come DTO) dagli errori
+ * di emd-tpp stesso (propagati come eccezioni).</p>
  */
 class TppConnectorAuthTest {
 
@@ -28,10 +34,6 @@ class TppConnectorAuthTest {
     private static final String TPP_ID = "tpp-123";
 
     // ── Helpers ──────────────────────────────────────────────────────────────
-
-    private ClientResponse emptyResponse(HttpStatus status) {
-        return ClientResponse.create(status).build();
-    }
 
     private ClientResponse responseWithBody(HttpStatus status, String body) {
         return ClientResponse.create(status)
@@ -45,7 +47,7 @@ class TppConnectorAuthTest {
         return new TppConnectorImpl(builder, BASE_URL);
     }
 
-    // ── Tests per testAuthConnection ─────────────────────────────────────────
+    // ── Esito del test (DTO) ─────────────────────────────────────────────────
 
     /**
      * Test di successo: verifica URL, metodo GET e corretto mapping del DTO di risposta.
@@ -80,83 +82,71 @@ class TppConnectorAuthTest {
     }
 
     /**
-     * Test errore 404: verifica che NON venga sollevata eccezione, 
-     * ma restituito un DTO con status FAILURE e httpStatus 404.
+     * emd-tpp risponde 200 con l'esito FAILURE della chiamata alla TPP: il DTO viene restituito invariato.
      */
     @Test
-    void testAuthConnection_404_NotFound_ReturnsFailureDTO() {
-        TppConnectorImpl connector = connectorWith(request -> 
-            Mono.just(responseWithBody(HttpStatus.NOT_FOUND, "{\"error\":\"not_found\"}")));
+    void testAuthConnection_TppFailureInBody_ReturnsFailureDTO() {
+        String jsonResponse = "{"
+                + "\"status\": \"FAILURE\","
+                + "\"errorType\": \"HTTP_ERROR\","
+                + "\"httpStatus\": 401,"
+                + "\"description\": \"External server returned an error: Unauthorized\""
+                + "}";
+
+        TppConnectorImpl connector = connectorWith(request ->
+            Mono.just(responseWithBody(HttpStatus.OK, jsonResponse)));
 
         StepVerifier.create(connector.testAuthConnection(TPP_ID))
                 .assertNext(result -> {
                     assertThat(result.getStatus()).isEqualTo("FAILURE");
                     assertThat(result.getErrorType()).isEqualTo("HTTP_ERROR");
-                    assertThat(result.getHttpStatus()).isEqualTo(404);
+                    assertThat(result.getHttpStatus()).isEqualTo(401);
                 })
                 .verifyComplete();
     }
 
     /**
-     * Test errore 500: verifica il mapping in FAILURE DTO.
+     * emd-tpp risponde 400 TPP_AUTH_CONFIG_MISSING: DTO FAILURE con errorType CONFIG_ERROR.
      */
     @Test
-    void testAuthConnection_500_ServerError_ReturnsFailureDTO() {
-        TppConnectorImpl connector = connectorWith(request -> 
-            Mono.just(responseWithBody(HttpStatus.INTERNAL_SERVER_ERROR, "Server Error")));
+    void testAuthConnection_400_AuthConfigMissing_ReturnsConfigErrorDTO() {
+        TppConnectorImpl connector = connectorWith(request ->
+            Mono.just(responseWithBody(HttpStatus.BAD_REQUEST,
+                    "{\"code\":\"TPP_AUTH_CONFIG_MISSING\",\"message\":\"Authentication data missing\"}")));
 
         StepVerifier.create(connector.testAuthConnection(TPP_ID))
                 .assertNext(result -> {
                     assertThat(result.getStatus()).isEqualTo("FAILURE");
-                    assertThat(result.getErrorType()).isEqualTo("HTTP_ERROR");
-                    assertThat(result.getHttpStatus()).isEqualTo(500);
+                    assertThat(result.getErrorType()).isEqualTo("CONFIG_ERROR");
+                    assertThat(result.getHttpStatus()).isNull();
                 })
                 .verifyComplete();
     }
 
     /**
-     * Test Timeout: verifica che la ReadTimeoutException venga catturata 
-     * e mappata in un DTO con status FAILURE e errorType TIMEOUT.
+     * Test Timeout: la ReadTimeoutException viene mappata in un DTO con errorType TIMEOUT.
      */
     @Test
     void testAuthConnection_ReadTimeout_ReturnsTimeoutDTO() {
-        TppConnectorImpl connector = connectorWith(request -> 
+        TppConnectorImpl connector = connectorWith(request ->
             Mono.error(new ReadTimeoutException()));
 
         StepVerifier.create(connector.testAuthConnection(TPP_ID))
                 .assertNext(result -> {
                     assertThat(result.getStatus()).isEqualTo("FAILURE");
                     assertThat(result.getErrorType()).isEqualTo("TIMEOUT");
-                    assertThat(result.getHttpStatus()).isEqualTo(504);
-                    assertThat(result.getDescription()).contains("ReadTimeout");
+                    assertThat(result.getHttpStatus()).isNull();
                 })
                 .verifyComplete();
     }
 
     /**
-     * Test TimeoutException.
-     */
-    @Test
-    void testAuthConnection_TimeoutException_ReturnsTimeoutDTO() {
-        TppConnectorImpl connector = connectorWith(request -> 
-            Mono.error(ReadTimeoutException.INSTANCE)); 
-
-        StepVerifier.create(connector.testAuthConnection(TPP_ID))
-                .assertNext(result -> {
-                    assertThat(result.getStatus()).isEqualTo("FAILURE");
-                    assertThat(result.getErrorType()).isEqualTo("TIMEOUT");
-                })
-                .verifyComplete();
-    }
-
-    /**
-     * Test WebClientRequestException con causa ReadTimeoutException
+     * Test WebClientRequestException con causa ReadTimeoutException.
      */
     @Test
     void testAuthConnection_WebClientRequestException_WithTimeoutCause() {
-        // Creiamo la struttura WebClientRequestException -> causa ReadTimeoutException
         WebClientRequestException wrappedEx = new WebClientRequestException(
-                new ReadTimeoutException(), HttpMethod.GET, URI.create(BASE_URL), 
+                ReadTimeoutException.INSTANCE, HttpMethod.GET, URI.create(BASE_URL),
                 new HttpHeaders());
 
         TppConnectorImpl connector = connectorWith(request -> Mono.error(wrappedEx));
@@ -170,54 +160,88 @@ class TppConnectorAuthTest {
     }
 
     /**
-     * Test Errore di rete generico con messaggio.
+     * Simula l'eccezione lanciata dall'operatore .timeout() di Reactor.
      */
-    @Test
-    void testAuthConnection_GenericNetworkError_WithMessage() {
-        TppConnectorImpl connector = connectorWith(request -> 
-            Mono.error(new RuntimeException("Connection refused")));
-
-        StepVerifier.create(connector.testAuthConnection(TPP_ID))
-                .assertNext(result -> {
-                    assertThat(result.getStatus()).isEqualTo("FAILURE");
-                    assertThat(result.getErrorType()).isEqualTo("NETWORK_ERROR");
-                    assertThat(result.getDescription()).contains("Connection refused");
-                })
-                .verifyComplete();
-    }
-
-    /**
-     * Test Errore di rete senza messaggio.
-     */
-    @Test
-    void testAuthConnection_GenericNetworkError_NoMessage() {
-        // RuntimeException senza messaggio
-        TppConnectorImpl connector = connectorWith(request -> 
-            Mono.error(new RuntimeException())); 
-
-        StepVerifier.create(connector.testAuthConnection(TPP_ID))
-                .assertNext(result -> {
-                    assertThat(result.getStatus()).isEqualTo("FAILURE");
-                    assertThat(result.getErrorType()).isEqualTo("NETWORK_ERROR");
-                    // Verifichiamo che venga usato il nome della classe (SimpleName)
-                    assertThat(result.getDescription()).contains("RuntimeException");
-                })
-                .verifyComplete();
-    }
-
     @Test
     void testAuthConnection_ReactorTimeout_ReturnsTimeoutDTO() {
-        // Simula l'eccezione lanciata dall'operatore .timeout() di Reactor
-        TppConnectorImpl connector = connectorWith(request -> 
+        TppConnectorImpl connector = connectorWith(request ->
             Mono.error(new java.util.concurrent.TimeoutException("Did not observe any item...")));
 
         StepVerifier.create(connector.testAuthConnection(TPP_ID))
                 .assertNext(result -> {
                     assertThat(result.getStatus()).isEqualTo("FAILURE");
                     assertThat(result.getErrorType()).isEqualTo("TIMEOUT");
-                    assertThat(result.getHttpStatus()).isEqualTo(504);
                 })
                 .verifyComplete();
     }
 
+    // ── Errori di emd-tpp (eccezioni) ────────────────────────────────────────
+
+    /**
+     * emd-tpp risponde 404 (TPP non censita): ResourceNotFoundException.
+     */
+    @Test
+    void testAuthConnection_404_NotFound_ThrowsResourceNotFound() {
+        TppConnectorImpl connector = connectorWith(request ->
+            Mono.just(responseWithBody(HttpStatus.NOT_FOUND, "{\"code\":\"TPP_NOT_ONBOARDED\"}")));
+
+        StepVerifier.create(connector.testAuthConnection(TPP_ID))
+                .expectError(ResourceNotFoundException.class)
+                .verify();
+    }
+
+    /**
+     * emd-tpp risponde 500: ExternalServiceException (→ 502 ErrorDTO).
+     */
+    @Test
+    void testAuthConnection_500_ServerError_ThrowsExternalServiceException() {
+        TppConnectorImpl connector = connectorWith(request ->
+            Mono.just(responseWithBody(HttpStatus.INTERNAL_SERVER_ERROR, "Server Error")));
+
+        StepVerifier.create(connector.testAuthConnection(TPP_ID))
+                .expectError(ExternalServiceException.class)
+                .verify();
+    }
+
+    /**
+     * emd-tpp risponde 400 con un codice diverso da TPP_AUTH_CONFIG_MISSING: ExternalServiceException.
+     */
+    @Test
+    void testAuthConnection_400_OtherError_ThrowsExternalServiceException() {
+        TppConnectorImpl connector = connectorWith(request ->
+            Mono.just(responseWithBody(HttpStatus.BAD_REQUEST, "{\"code\":\"INVALID_REQUEST\"}")));
+
+        StepVerifier.create(connector.testAuthConnection(TPP_ID))
+                .expectError(ExternalServiceException.class)
+                .verify();
+    }
+
+    /**
+     * emd-tpp non raggiungibile (connessione rifiutata): ExternalServiceException.
+     */
+    @Test
+    void testAuthConnection_EmdTppUnreachable_ThrowsExternalServiceException() {
+        WebClientRequestException connectEx = new WebClientRequestException(
+                new ConnectException("Connection refused"), HttpMethod.GET, URI.create(BASE_URL),
+                new HttpHeaders());
+
+        TppConnectorImpl connector = connectorWith(request -> Mono.error(connectEx));
+
+        StepVerifier.create(connector.testAuthConnection(TPP_ID))
+                .expectError(ExternalServiceException.class)
+                .verify();
+    }
+
+    /**
+     * emd-tpp risponde 200 senza body: ExternalServiceException.
+     */
+    @Test
+    void testAuthConnection_EmptyBody_ThrowsExternalServiceException() {
+        TppConnectorImpl connector = connectorWith(request ->
+            Mono.just(ClientResponse.create(HttpStatus.OK).build()));
+
+        StepVerifier.create(connector.testAuthConnection(TPP_ID))
+                .expectError(ExternalServiceException.class)
+                .verify();
+    }
 }

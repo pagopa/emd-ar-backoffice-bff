@@ -20,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
@@ -28,7 +29,6 @@ import reactor.core.publisher.Mono;
 
 import org.springframework.web.util.UriBuilder;
 
-import io.netty.handler.timeout.ReadTimeoutException;
 import io.netty.handler.timeout.TimeoutException;
 
 import java.net.URI;
@@ -64,6 +64,11 @@ public class TppConnectorImpl implements TppConnector {
     private static final String DELETE_RECIPIENT_ID_FROM_WHITELIST_PATH = "/emd/tpp/{tppId}/whitelist/{recipientId}";
     private static final String UPDATE_RECIPIENT_ID_ON_WHITELIST_PATH = "/emd/tpp/{tppId}/whitelist";
     private static final String TPP_CONNECTION_TEST_PATH  = "/emd/tpp/{tppId}/network/connection/test";
+
+    private static final String TPP_SERVICE = "TPP_SERVICE";
+    private static final String TEST_AUTH_CONNECTION_OPERATION = "testAuthConnection";
+    /** emd-tpp error code returned (HTTP 400) when the TPP auth configuration is incomplete. */
+    private static final String TPP_AUTH_CONFIG_MISSING_CODE = "TPP_AUTH_CONFIG_MISSING";
 
     private final WebClient webClient;
 
@@ -440,43 +445,81 @@ public class TppConnectorImpl implements TppConnector {
      * {@inheritDoc}
      *
      * <p>Sends a {@code GET /emd/tpp/{tppId}/network/connection/test} to the remote emd-tpp service.
-     * The response is deserialized into a structured DTO.</p>
+     * emd-tpp answers {@code 200} with the test outcome in the body (SUCCESS or FAILURE of the
+     * TPP call) and uses non-2xx statuses only for its own errors. The two cases are kept apart:</p>
+     * <ul>
+     *   <li>{@code 2xx} → the outcome DTO is returned as is.</li>
+     *   <li>{@code 400 TPP_AUTH_CONFIG_MISSING} → FAILURE DTO with {@code CONFIG_ERROR}: the test
+     *       could not be built because the TPP auth configuration is incomplete.</li>
+     *   <li>Timeout (BFF → emd-tpp) → FAILURE DTO with {@code TIMEOUT}: the BFF cannot tell which
+     *       hop was slow, but in both cases the test did not complete in time.</li>
+     *   <li>{@code 404} → {@link ResourceNotFoundException} (TPP not onboarded).</li>
+     *   <li>Any other status or a network failure towards emd-tpp → {@link ExternalServiceException}.</li>
+     * </ul>
      */
     @Override
     public Mono<TppConnectionResponseDTOV1> testAuthConnection(String tppId) {
         log.info("[TPP-CONNECTOR] Initiating connection test request for tppId={}", tppId);
         return webClient.get()
                 .uri(TPP_CONNECTION_TEST_PATH, tppId)
-                .retrieve()
-                .bodyToMono(TppConnectionResponseDTOV1.class)
+                .exchangeToMono(response -> handleConnectionTestResponse(response, tppId))
                 .timeout(Duration.ofSeconds(10))
-                .onErrorResume(e -> {
-                    TppConnectionResponseDTOV1.TppConnectionResponseDTOV1Builder builder = TppConnectionResponseDTOV1.builder()
-                            .status("FAILURE");
-
-                    // Gestione specifica per i TIMEOUT
-                    if (e instanceof ReadTimeoutException || e instanceof java.util.concurrent.TimeoutException ||e instanceof TimeoutException ||
-                        (e instanceof WebClientRequestException && e.getCause() instanceof ReadTimeoutException)) {
-                        
-                        builder.errorType("TIMEOUT")
-                            .httpStatus(504)
-                            .description("Request timed out after the configured limit (ReadTimeout).");
-                    } 
-                    // Gestione errori HTTP (4xx, 5xx)
-                    else if (e instanceof WebClientResponseException we) {
-                        builder.errorType("HTTP_ERROR")
-                            .httpStatus(we.getStatusCode().value())
-                            .description("Upstream service returned an error: " + we.getStatusText());
-                    }
-                    // Altri errori (Connessione rifiutata, DNS)
-                    else {
-                        String errorMessage = (e.getMessage() != null) ? e.getMessage() : e.getClass().getSimpleName();
-                        builder.errorType("NETWORK_ERROR")
-                            .description("Network error: " + errorMessage);
-                    }
-                    return Mono.just(builder.build());
+                .onErrorResume(TppConnectorImpl::isTimeout, e -> {
+                    log.warn("[TPP-CONNECTOR] Connection test timed out for tppId={}: {}", tppId, e.toString());
+                    return Mono.just(TppConnectionResponseDTOV1.builder()
+                            .status(TppConnectionResponseDTOV1.STATUS_FAILURE)
+                            .errorType(TppConnectionResponseDTOV1.ERROR_TYPE_TIMEOUT)
+                            .description("Connection test did not complete within the time limit.")
+                            .build());
                 })
-                .doOnNext(r -> log.info("[TPP-CONNECTOR] Connection test completed for tppId={} with status: {}", 
-                        tppId, r.getStatus()));
+                // emd-tpp unreachable (connection refused, DNS, TLS): the test was never executed
+                .onErrorMap(WebClientRequestException.class, e ->
+                        new ExternalServiceException(TPP_SERVICE, TEST_AUTH_CONNECTION_OPERATION, e.getMessage()))
+                .doOnNext(r -> log.info("[TPP-CONNECTOR] Connection test completed for tppId={} with status: {}, errorType: {}",
+                        tppId, r.getStatus(), r.getErrorType()))
+                .doOnError(ex -> log.error("[TPP-CONNECTOR] GET {} failed for tppId={}: {}",
+                        TPP_CONNECTION_TEST_PATH, tppId, ex.getMessage()));
+    }
+
+    /**
+     * Maps the emd-tpp response of the connection test, separating the test outcome
+     * (returned as DTO) from emd-tpp's own errors (returned as exceptions).
+     */
+    private Mono<TppConnectionResponseDTOV1> handleConnectionTestResponse(ClientResponse response, String tppId) {
+        HttpStatusCode status = response.statusCode();
+
+        if (status.is2xxSuccessful()) {
+            return response.bodyToMono(TppConnectionResponseDTOV1.class)
+                    .switchIfEmpty(Mono.error(new ExternalServiceException(
+                            TPP_SERVICE, TEST_AUTH_CONNECTION_OPERATION, "Empty response body")));
         }
+
+        if (status.value() == 404) {
+            return response.releaseBody()
+                    .then(Mono.<TppConnectionResponseDTOV1>error(new ResourceNotFoundException("TPP", tppId)));
+        }
+
+        return response.bodyToMono(String.class)
+                .defaultIfEmpty("") // Prevents generic errors if the server returns an empty body
+                .flatMap(body -> {
+                    if (status.value() == 400 && body.contains(TPP_AUTH_CONFIG_MISSING_CODE)) {
+                        return Mono.just(TppConnectionResponseDTOV1.builder()
+                                .status(TppConnectionResponseDTOV1.STATUS_FAILURE)
+                                .errorType(TppConnectionResponseDTOV1.ERROR_TYPE_CONFIG_ERROR)
+                                .description("TPP authentication configuration is incomplete.")
+                                .build());
+                    }
+                    return Mono.<TppConnectionResponseDTOV1>error(
+                            new ExternalServiceException(TPP_SERVICE, TEST_AUTH_CONNECTION_OPERATION, body));
+                });
+    }
+
+    /**
+     * Detects timeouts raised by Reactor ({@code .timeout()}) or by the Netty pipeline
+     * (read/write/response timeouts, possibly wrapped in {@link WebClientRequestException}).
+     */
+    private static boolean isTimeout(Throwable e) {
+        Throwable cause = e instanceof WebClientRequestException ? e.getCause() : e;
+        return cause instanceof TimeoutException || cause instanceof java.util.concurrent.TimeoutException;
+    }
 }

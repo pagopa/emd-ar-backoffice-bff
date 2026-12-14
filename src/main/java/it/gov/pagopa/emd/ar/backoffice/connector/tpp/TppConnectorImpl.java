@@ -18,6 +18,7 @@ import it.gov.pagopa.emd.ar.backoffice.domain.exception.ResourceNotFoundExceptio
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.TppAlreadyOnboardedException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.codec.DecodingException;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.ClientResponse;
@@ -30,6 +31,9 @@ import reactor.core.publisher.Mono;
 import org.springframework.web.util.UriBuilder;
 
 import io.netty.handler.timeout.TimeoutException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URI;
 import java.time.Duration;
@@ -69,6 +73,8 @@ public class TppConnectorImpl implements TppConnector {
     private static final String TEST_AUTH_CONNECTION_OPERATION = "testAuthConnection";
     /** emd-tpp error code returned (HTTP 400) when the TPP auth configuration is incomplete. */
     private static final String TPP_AUTH_CONFIG_MISSING_CODE = "TPP_AUTH_CONFIG_MISSING";
+    /** Used only to read the {@code code} field of emd-tpp error bodies. */
+    private static final JsonMapper ERROR_BODY_MAPPER = JsonMapper.builder().build();
 
     private final WebClient webClient;
 
@@ -490,6 +496,9 @@ public class TppConnectorImpl implements TppConnector {
 
         if (status.is2xxSuccessful()) {
             return response.bodyToMono(TppConnectionResponseDTOV1.class)
+                    // Malformed JSON from emd-tpp: unusable upstream response -> 502, not 500.
+                    .onErrorMap(DecodingException.class, e -> new ExternalServiceException(
+                            TPP_SERVICE, TEST_AUTH_CONNECTION_OPERATION, "Invalid response body"))
                     .switchIfEmpty(Mono.error(new ExternalServiceException(
                             TPP_SERVICE, TEST_AUTH_CONNECTION_OPERATION, "Empty response body")));
         }
@@ -502,7 +511,7 @@ public class TppConnectorImpl implements TppConnector {
         return response.bodyToMono(String.class)
                 .defaultIfEmpty("") // Prevents generic errors if the server returns an empty body
                 .flatMap(body -> {
-                    if (status.value() == 400 && body.contains(TPP_AUTH_CONFIG_MISSING_CODE)) {
+                    if (status.value() == 400 && TPP_AUTH_CONFIG_MISSING_CODE.equals(extractErrorCode(body))) {
                         return Mono.just(TppConnectionResponseDTOV1.builder()
                                 .status(TppConnectionResponseDTOV1.STATUS_FAILURE)
                                 .errorType(TppConnectionResponseDTOV1.ERROR_TYPE_CONFIG_ERROR)
@@ -512,6 +521,23 @@ public class TppConnectorImpl implements TppConnector {
                     return Mono.<TppConnectionResponseDTOV1>error(
                             new ExternalServiceException(TPP_SERVICE, TEST_AUTH_CONNECTION_OPERATION, body));
                 });
+    }
+
+    /**
+     * Extracts the {@code code} field from an emd-tpp error body ({@code {"code": "...", "message": "..."}}).
+     *
+     * @return the code, or {@code null} if the body is empty, not valid JSON or has no string {@code code}
+     */
+    private static String extractErrorCode(String body) {
+        if (body == null || body.isBlank()) {
+            return null;
+        }
+        try {
+            JsonNode code = ERROR_BODY_MAPPER.readTree(body).get("code");
+            return code != null && code.isString() ? code.asString() : null;
+        } catch (JacksonException e) {
+            return null;
+        }
     }
 
     /**

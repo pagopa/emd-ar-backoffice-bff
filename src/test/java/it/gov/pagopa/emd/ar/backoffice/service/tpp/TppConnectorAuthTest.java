@@ -217,6 +217,60 @@ class TppConnectorAuthTest {
     }
 
     /**
+     * emd-tpp risponde 400 con un codice diverso, ma TPP_AUTH_CONFIG_MISSING compare nel messaggio:
+     * conta solo il campo code, quindi ExternalServiceException e non CONFIG_ERROR.
+     */
+    @Test
+    void testAuthConnection_400_OtherCodeMentioningConfigMissing_ThrowsExternalServiceException() {
+        TppConnectorImpl connector = connectorWith(request ->
+            Mono.just(responseWithBody(HttpStatus.BAD_REQUEST,
+                    "{\"code\":\"INVALID_REQUEST\",\"message\":\"TPP_AUTH_CONFIG_MISSING is not applicable\"}")));
+
+        StepVerifier.create(connector.testAuthConnection(TPP_ID))
+                .expectError(ExternalServiceException.class)
+                .verify();
+    }
+
+    /**
+     * emd-tpp risponde 400 con body non JSON: ExternalServiceException.
+     */
+    @Test
+    void testAuthConnection_400_NonJsonBody_ThrowsExternalServiceException() {
+        TppConnectorImpl connector = connectorWith(request ->
+            Mono.just(responseWithBody(HttpStatus.BAD_REQUEST, "TPP_AUTH_CONFIG_MISSING")));
+
+        StepVerifier.create(connector.testAuthConnection(TPP_ID))
+                .expectError(ExternalServiceException.class)
+                .verify();
+    }
+
+    /**
+     * emd-tpp risponde 400 senza body: ExternalServiceException.
+     */
+    @Test
+    void testAuthConnection_400_EmptyBody_ThrowsExternalServiceException() {
+        TppConnectorImpl connector = connectorWith(request ->
+            Mono.just(ClientResponse.create(HttpStatus.BAD_REQUEST).build()));
+
+        StepVerifier.create(connector.testAuthConnection(TPP_ID))
+                .expectError(ExternalServiceException.class)
+                .verify();
+    }
+
+    /**
+     * emd-tpp risponde 200 con JSON malformato: ExternalServiceException (→ 502), non DecodingException (→ 500).
+     */
+    @Test
+    void testAuthConnection_200_MalformedJson_ThrowsExternalServiceException() {
+        TppConnectorImpl connector = connectorWith(request ->
+            Mono.just(responseWithBody(HttpStatus.OK, "{\"status\": \"SUCCESS\", ")));
+
+        StepVerifier.create(connector.testAuthConnection(TPP_ID))
+                .expectError(ExternalServiceException.class)
+                .verify();
+    }
+
+    /**
      * emd-tpp non raggiungibile (connessione rifiutata): ExternalServiceException.
      */
     @Test

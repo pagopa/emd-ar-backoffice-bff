@@ -8,6 +8,8 @@ import it.gov.pagopa.emd.ar.backoffice.domain.exception.InvalidSearchFieldExcept
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.TooManyRequestsException;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -17,6 +19,8 @@ import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -234,6 +238,61 @@ class MessageCoreConnectorSearchTest {
 
         assertThat(capturedUrl[0]).contains("cursor=cursor-5");
         assertThat(capturedUrl[0]).contains("size=50");
+    }
+
+    /**
+     * Verifica che i valori a testo libero con caratteri speciali vengano codificati in modo
+     * rigoroso verso message-core: {@code +} non deve diventare uno spazio e {@code {...}} non
+     * deve essere interpretato come variabile del template URI.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "test_1521123&$%/&)=! | test_1521123%26%24%25%2F%26%29%3D%21",
+            "test+1               | test%2B1",
+            "test{1}              | test%7B1%7D",
+            "a b?c#d              | a%20b%3Fc%23d"
+    })
+    void searchMessages_SpecialCharacters_AreStrictlyEncoded(String rawValue, String expectedEncoded) {
+        String json = """
+                {
+                "content": [],
+                "hasNext": false,
+                "size": 10,
+                "totalElements": 0,
+                "totalPages": 0
+                }
+                """;
+
+        MessageSearchParameterV1 params = new MessageSearchParameterV1();
+        params.setMessageId(rawValue);
+        params.setRecipientId(rawValue);
+        params.setOriginId(rawValue);
+        params.setCursor(rawValue);
+        params.setSize(10);
+
+        String[] capturedQuery = new String[1];
+        MessageCoreConnectorImpl connector = connectorWith(request -> {
+            capturedQuery[0] = request.url().getRawQuery();
+            return Mono.just(okJson(json));
+        });
+
+        StepVerifier.create(connector.searchMessages(params))
+                .expectNextCount(1)
+                .verifyComplete();
+
+        assertThat(capturedQuery[0]).contains("messageId=" + expectedEncoded);
+        assertThat(capturedQuery[0]).contains("recipientId=" + expectedEncoded);
+        assertThat(capturedQuery[0]).contains("originId=" + expectedEncoded);
+        assertThat(capturedQuery[0]).contains("cursor=" + expectedEncoded);
+        assertThat(capturedQuery[0]).contains("size=10");
+
+        // Il server upstream deve poter ricostruire esattamente il valore originale
+        String messageIdParam = java.util.Arrays.stream(capturedQuery[0].split("&"))
+                .filter(p -> p.startsWith("messageId="))
+                .findFirst()
+                .orElseThrow()
+                .substring("messageId=".length());
+        assertThat(URLDecoder.decode(messageIdParam, StandardCharsets.UTF_8)).isEqualTo(rawValue);
     }
 
     /**

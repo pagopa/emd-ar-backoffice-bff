@@ -175,12 +175,14 @@ public interface TppConnector {
      * Tests the authentication connection for the TPP identified by {@code tppId}.
      *
      * <p>Delegates to the upstream {@code GET /emd/tpp/{tppId}/network/connection/test}
-     * endpoint via the connector. If the upstream service is 
-     * unreachable or times out, the connector catches the exception and returns 
-     * a {@link TppConnectionResponseDTOV1} with a FAILURE status.</p>
+     * endpoint. Failures of the TPP call (HTTP error, network error, timeout, incomplete
+     * auth configuration) are returned as a {@link TppConnectionResponseDTOV1} with FAILURE status.
+     * Errors of emd-tpp itself are propagated as exceptions.</p>
      *
      * @param tppId the identifier of the TPP
-     * @return {@code Mono<TppConnectionResponseDTOV1>} the response from the upstream service
+     * @return {@code Mono<TppConnectionResponseDTOV1>} the outcome of the test
+     * @throws it.gov.pagopa.emd.ar.backoffice.domain.exception.ResourceNotFoundException if the TPP does not exist
+     * @throws it.gov.pagopa.emd.ar.backoffice.domain.exception.ExternalServiceException if emd-tpp fails or is unreachable
      */
     Mono<TppConnectionResponseDTOV1> testAuthConnection(String tppId);
 }

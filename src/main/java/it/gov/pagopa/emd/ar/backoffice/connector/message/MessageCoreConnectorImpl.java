@@ -1,6 +1,7 @@
 package it.gov.pagopa.emd.ar.backoffice.connector.message;
 
 import java.net.URI;
+import java.util.HashMap;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -109,20 +110,21 @@ public class MessageCoreConnectorImpl implements MessageCoreConnector {
      * Builds the URI for {@code GET /emd/message-core/search}, appending only the query parameters
      * that are actually provided (non-null / non-blank). Extracted to keep the cognitive
      * complexity of {@link #searchMessages} within the allowed threshold.
+     *
+     * <p>Free-text values ({@code messageId}, {@code recipientId}, {@code originId}, {@code cursor})
+     * are bound as URI variables instead of literal template text. With the WebClient default
+     * {@code EncodingMode.TEMPLATE_AND_VALUES}, URI variables are strictly encoded (every reserved
+     * character, including {@code +}), while literals would leave {@code +} unencoded (decoded as a
+     * space upstream) and treat {@code {...}} as template placeholders (expansion failure).</p>
      */
     private URI buildSearchUri(UriBuilder uriBuilder, MessageSearchParameterV1 request) {
         
+        Map<String, Object> uriVariables = new HashMap<>();
         uriBuilder.path(SEARCH_MESSAGE_PATH);
         
-        if (StringUtils.hasText(request.getMessageId())) {
-            uriBuilder.queryParam("messageId", request.getMessageId());
-        }
-        if (StringUtils.hasText(request.getRecipientId())) {
-            uriBuilder.queryParam("recipientId", request.getRecipientId());
-        }
-        if (StringUtils.hasText(request.getOriginId())) {
-            uriBuilder.queryParam("originId", request.getOriginId());
-        }
+        addEncodedQueryParam(uriBuilder, uriVariables, "messageId", request.getMessageId());
+        addEncodedQueryParam(uriBuilder, uriVariables, "recipientId", request.getRecipientId());
+        addEncodedQueryParam(uriBuilder, uriVariables, "originId", request.getOriginId());
         if (request.getState() != null) {
             uriBuilder.queryParam("state", request.getState());
         }
@@ -132,9 +134,7 @@ public class MessageCoreConnectorImpl implements MessageCoreConnector {
         if (request.getEndDate() != null) {
             uriBuilder.queryParam("endDate", request.getEndDate());
         }
-        if (StringUtils.hasText(request.getCursor())) {
-            uriBuilder.queryParam("cursor", request.getCursor());
-        }
+        addEncodedQueryParam(uriBuilder, uriVariables, "cursor", request.getCursor());
         if (request.getSize() != null) {
             uriBuilder.queryParam("size", request.getSize());
         }
@@ -142,7 +142,19 @@ public class MessageCoreConnectorImpl implements MessageCoreConnector {
             request.getFields().forEach(f -> uriBuilder.queryParam("fields", f));
         }
 
-        return uriBuilder.build();
+        return uriBuilder.build(uriVariables);
+    }
+
+    /**
+     * Adds {@code name={name}} to the query string and binds {@code value} as the URI variable,
+     * so that it is strictly encoded at build time. Blank values are skipped.
+     */
+    private static void addEncodedQueryParam(UriBuilder uriBuilder, Map<String, Object> uriVariables,
+            String name, String value) {
+        if (StringUtils.hasText(value)) {
+            uriBuilder.queryParam(name, "{" + name + "}");
+            uriVariables.put(name, value);
+        }
     }
 
     /**

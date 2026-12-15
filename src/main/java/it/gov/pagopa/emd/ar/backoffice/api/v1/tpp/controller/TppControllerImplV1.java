@@ -179,7 +179,27 @@ public class TppControllerImplV1 implements TppControllerV1 {
     public Mono<ResponseEntity<TppConnectionResponseDTOV1>> testAuthConnection(String tppId) {
         log.info("[AR-BFF][TPP_AUTH_TEST] Request received - Initiating connection test for tppId={}", tppId);
         return tppService.testAuthConnection(tppId)
-                .map(ResponseEntity::ok);
+                .map(result -> ResponseEntity.status(resolveConnectionTestStatus(result)).body(result));
+    }
+
+    /**
+     * Maps the outcome of the connection test to the HTTP status returned to the caller.
+     * The BFF acts as a gateway towards the TPP, so TPP failures are reported as
+     * 502 (error response / unreachable) or 504 (no timely response).
+     */
+    private static HttpStatus resolveConnectionTestStatus(TppConnectionResponseDTOV1 result) {
+        if (TppConnectionResponseDTOV1.STATUS_SUCCESS.equals(result.getStatus())) {
+            return HttpStatus.OK;
+        }
+        String errorType = result.getErrorType();
+        if (TppConnectionResponseDTOV1.ERROR_TYPE_TIMEOUT.equals(errorType)) {
+            return HttpStatus.GATEWAY_TIMEOUT;
+        }
+        if (TppConnectionResponseDTOV1.ERROR_TYPE_CONFIG_ERROR.equals(errorType)) {
+            return HttpStatus.CONFLICT;
+        }
+        // HTTP_ERROR, NETWORK_ERROR and any unknown failure category
+        return HttpStatus.BAD_GATEWAY;
     }
 
     /** {@inheritDoc} */

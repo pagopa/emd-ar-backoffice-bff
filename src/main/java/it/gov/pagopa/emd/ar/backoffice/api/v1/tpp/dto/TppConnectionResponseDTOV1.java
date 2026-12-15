@@ -13,6 +13,21 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class TppConnectionResponseDTOV1 {
+
+    /** Value of {@link #status} when the TPP authentication test succeeded. */
+    public static final String STATUS_SUCCESS = "SUCCESS";
+    /** Value of {@link #status} when the TPP authentication test was executed but failed. */
+    public static final String STATUS_FAILURE = "FAILURE";
+
+    /** The TPP server answered with a non-2xx status. */
+    public static final String ERROR_TYPE_HTTP_ERROR = "HTTP_ERROR";
+    /** The TPP server could not be reached (DNS, TLS, connection refused). */
+    public static final String ERROR_TYPE_NETWORK_ERROR = "NETWORK_ERROR";
+    /** The test did not complete within the time limit. */
+    public static final String ERROR_TYPE_TIMEOUT = "TIMEOUT";
+    /** The TPP authentication configuration is missing or invalid, so the call could not be built. */
+    public static final String ERROR_TYPE_CONFIG_ERROR = "CONFIG_ERROR";
+
     /**
      * High-level result of the test.
      */

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.21.1](https://github.com/pagopa/emd-ar-backoffice-bff/compare/v0.21.0...v0.21.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* [MMC-1465] Fix search user ([#104](https://github.com/pagopa/emd-ar-backoffice-bff/issues/104)) ([c6fdfe2](https://github.com/pagopa/emd-ar-backoffice-bff/commit/c6fdfe293fa033861dd003c5ad529455e636c910))
+* [MMC-1585] update test conn response code ([#105](https://github.com/pagopa/emd-ar-backoffice-bff/issues/105)) ([022944c](https://github.com/pagopa/emd-ar-backoffice-bff/commit/022944c1a637a18029e92b485455725e11edbc64))
+* [MMC-1604] Add url encoding ([#107](https://github.com/pagopa/emd-ar-backoffice-bff/issues/107)) ([11742c1](https://github.com/pagopa/emd-ar-backoffice-bff/commit/11742c1dd0ca0e89798565c5cc473f7c3d8f273a))
+
 ## [0.21.0](https://github.com/pagopa/emd-ar-backoffice-bff/compare/v0.20.0...v0.21.0) (2026-12-09)
 
 

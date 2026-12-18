@@ -201,7 +201,7 @@ public interface TppService {
      *         (HTTP 502) on any other upstream error
      */
     Mono<TppSearchResponseDTOV1> searchTpp(String entityId, String businessName, int page, int size, List<String> fields);
-    
+
     /**
      *  Updates the operational state of a TPP in the remote service.
      *
@@ -290,4 +290,13 @@ public interface TppService {
      *         (HTTP 4xx) if the template has a syntax error or cannot be rendered
      */
     Mono<TppTemplatePreviewDTOV1> validateAndRenderTemplate(String templateSource);
+
+  /**
+   * Checks if a TPP exists in the selfcare service by its {@code entityId} (CF o P.IVA).
+   *
+   * @param entityId the fiscal code (CF) or VAT number (P.IVA) of the TPP
+   * @return {@code Mono<Void>} completing when the TPP has been checked on selfcare
+   */
+    Mono<Void> checkTppOnSelfcare(String entityId);
+
 }

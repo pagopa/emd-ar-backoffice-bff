@@ -129,6 +129,9 @@ rest:
       base-url: "\${EMD_PAYMENT_CORE}"
     citizen:
       base-url: "\${EMD_CITIZEN}"
+    selfcare:
+      base-url: "\${SC_BASE_URL}"
+      api-key: "\${SC_API_KEY}"
 
 keycloak:
   auth-server-url: "\${KEYCLOAK_AUTH_URL}"

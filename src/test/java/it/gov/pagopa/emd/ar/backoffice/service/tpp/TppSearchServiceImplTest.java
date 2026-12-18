@@ -1,6 +1,7 @@
 package it.gov.pagopa.emd.ar.backoffice.service.tpp;
 
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppSearchResponseDTOV1;
+import it.gov.pagopa.emd.ar.backoffice.connector.selfcare.SelfcareConnector;
 import it.gov.pagopa.emd.ar.backoffice.connector.tpp.TppConnector;
 import it.gov.pagopa.emd.ar.backoffice.connector.tpp.dto.TppEntityIdResponse;
 import it.gov.pagopa.emd.ar.backoffice.connector.tpp.dto.TppSearchResponse;
@@ -47,6 +48,9 @@ class TppSearchServiceImplTest {
     private TppConnector tppConnector;
 
     @Mock
+    private SelfcareConnector selfcareConnector;
+
+    @Mock
     private KeycloakClientService keycloakClientService;
 
     @Mock
@@ -56,7 +60,7 @@ class TppSearchServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new TppServiceImpl(tppConnector, keycloakClientService, templateRendererService);
+        service = new TppServiceImpl(tppConnector, selfcareConnector, keycloakClientService, templateRendererService);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

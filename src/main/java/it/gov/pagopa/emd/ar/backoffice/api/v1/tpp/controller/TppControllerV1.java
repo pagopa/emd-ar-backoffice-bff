@@ -374,4 +374,18 @@ public interface TppControllerV1 {
                 produces = MediaType.APPLICATION_JSON_VALUE)
     Mono<ResponseEntity<TppTemplatePreviewDTOV1>> validateTemplate(
             @Valid @RequestBody TppTemplateValidationRequestDTOV1 validationRequest);
+
+    /**
+     * Check if TPP is onboarded on Selfcare identified by {@code entityId} (CF o P.IVA).
+     *
+     * <p>The BFF first resolves the {@code tppId} from the emd-tpp service using the
+     * {@code entityId}, then queries Keycloak for the client credentials using that
+     *
+     * @param entityId the fiscal code (CF) or VAT number (P.IVA) of the TPP
+     * @return {@code Mono<ResponseEntity<>} HTTP 200 if present ,
+     *         404 if no TPP on Selfcare
+     */
+    @GetMapping(value = "tpp/selfcare/{entityId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    Mono<ResponseEntity<Void>> checkPresenceTppOnSelfCare(@PathVariable("entityId") String entityId);
+
 }

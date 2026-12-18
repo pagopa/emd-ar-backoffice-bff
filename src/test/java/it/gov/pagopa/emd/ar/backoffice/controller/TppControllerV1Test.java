@@ -1280,7 +1280,7 @@ class TppControllerV1Test {
     @Test
     void checkPresenceTppOnSelfCare_Success_Returns204() {
         String entityId = "entity-123";
-        when(tppService.checkTppOnSelfcare(eq(entityId)))
+        when(tppService.checkTppOnSelfcare(entityId))
             .thenReturn(Mono.empty());
 
         webTestClient.get()
@@ -1295,7 +1295,7 @@ class TppControllerV1Test {
     @Test
     void checkPresenceTppOnSelfCare_NotFound_PropagatesError() {
         String entityId = "entity-123";
-        when(tppService.checkTppOnSelfcare(eq(entityId)))
+        when(tppService.checkTppOnSelfcare(entityId))
             .thenReturn(Mono.error(new it.gov.pagopa.emd.ar.backoffice.domain.exception.RecipientNotFoundException("Not found")));
 
         webTestClient.get()

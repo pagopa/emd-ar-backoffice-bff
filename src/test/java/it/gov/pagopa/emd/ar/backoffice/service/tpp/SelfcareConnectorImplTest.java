@@ -58,22 +58,6 @@ public class SelfcareConnectorImplTest {
 	}
 
 	@Test
-	void getTppOnSelfcare_NullInstitutions_ThrowsResourceNotFound() {
-		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.OK, "{}");
-
-		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
-			.expectError(ResourceNotFoundException.class).verify();
-	}
-
-	@Test
-	void getTppOnSelfcare_EmptyBody_ThrowsResourceNotFound() {
-		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.OK, "");
-
-		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
-			.expectError(ResourceNotFoundException.class).verify();
-	}
-
-	@Test
 	void getTppOnSelfcare_InstitutionWithoutOnboarding_ThrowsResourceNotFound() {
 		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.OK,
 			"{\"institutions\":[{\"taxCode\":\"" + ENTITY_ID + "\"}]}");
@@ -84,13 +68,19 @@ public class SelfcareConnectorImplTest {
 					.contains(ENTITY_ID)).verify();
 	}
 
-	@Test
-	void getTppOnSelfcare_OnboardingNotActive_ThrowsResourceNotFound() {
-		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.OK,
-			"{\"institutions\":[{\"onboarding\":[{\"status\":\"PENDING\"},{\"status\":\"SUSPENDED\"}]}]}");
+	@ParameterizedTest(name = "body \"{0}\" → ResourceNotFoundException")
+	@ValueSource(strings = {
+		"{}",  // institutions null
+		"",    // empty body
+		"{\"institutions\":[{\"onboarding\":[{\"status\":\"PENDING\"},{\"status\":\"SUSPENDED\"}]}]}" // no onboarding ACTIVE
+	})
+	void getTppOnSelfcare_TppNotPresentOrNotActive_ThrowsResourceNotFound(String body) {
+		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.OK, body);
 
 		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
-			.expectError(ResourceNotFoundException.class).verify();
+			.expectErrorMatches(ex -> ex instanceof ResourceNotFoundException
+				&& ex.getMessage().contains(ENTITY_ID))
+			.verify();
 	}
 
 	// ── TPP exist ──────────────────────────────────────────────────────

@@ -1271,4 +1271,37 @@ class TppControllerV1Test {
                 .exchange()
                 .expectStatus().is5xxServerError();
     }
+
+    // ── selfcare ──────────────────────────────────────────────────────
+
+    /**
+     * GET /tpp/selfcare/{entityId} — happy path → 204 No Content.
+     */
+    @Test
+    void checkPresenceTppOnSelfCare_Success_Returns204() {
+        String entityId = "entity-123";
+        when(tppService.checkTppOnSelfcare(eq(entityId)))
+            .thenReturn(Mono.empty());
+
+        webTestClient.get()
+            .uri("/emd/backoffice/api/v1/tpp/selfcare/" + entityId)
+            .exchange()
+            .expectStatus().isNoContent();
+    }
+
+    /**
+     * GET /tpp/selfcare/{entityId} — Recipient non trovato → errore propagato.
+     */
+    @Test
+    void checkPresenceTppOnSelfCare_NotFound_PropagatesError() {
+        String entityId = "entity-123";
+        when(tppService.checkTppOnSelfcare(eq(entityId)))
+            .thenReturn(Mono.error(new it.gov.pagopa.emd.ar.backoffice.domain.exception.RecipientNotFoundException("Not found")));
+
+        webTestClient.get()
+            .uri("/emd/backoffice/api/v1/tpp/selfcare/" + entityId )
+            .exchange()
+            .expectStatus().is5xxServerError();
+    }
+
 }

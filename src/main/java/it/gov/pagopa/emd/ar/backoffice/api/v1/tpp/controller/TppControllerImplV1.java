@@ -141,7 +141,7 @@ public class TppControllerImplV1 implements TppControllerV1 {
         return tppService.updateTppIsPaymentEnabled(tppId, tppUpdateIsPaymentEnabledDTO)
                 .thenReturn(ResponseEntity.noContent().build());
     }
-                
+
     /**
      * {@inheritDoc}
      */
@@ -209,4 +209,13 @@ public class TppControllerImplV1 implements TppControllerV1 {
         return tppService.validateAndRenderTemplate(validationRequest.getTemplateSource())
                 .map(ResponseEntity::ok);
     }
+
+    /** {@inheritDoc} */
+    @Override
+    public Mono<ResponseEntity<Void>> checkPresenceTppOnSelfCare(String entityId) {
+      log.info("[AR-BFF][TPP_ON_SELFCARE] Request received for check presence of TPP on Selfcare for entityId={}", entityId);
+      return tppService.checkTppOnSelfcare(entityId)
+        .thenReturn(ResponseEntity.noContent().build());
+    }
+
 }

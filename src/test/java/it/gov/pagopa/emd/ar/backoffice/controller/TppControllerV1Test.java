@@ -38,6 +38,7 @@ import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
@@ -62,8 +63,8 @@ class TppControllerV1Test {
      */
     @BeforeEach
     void setUp() {
-        tppService = Mockito.mock(TppService.class);
-        Utilities utilities = Mockito.mock(Utilities.class);
+        tppService = mock(TppService.class);
+        Utilities utilities = mock(Utilities.class);
 
         TppControllerImplV1 tppController = new TppControllerImplV1(tppService);
         webTestClient = WebTestClient

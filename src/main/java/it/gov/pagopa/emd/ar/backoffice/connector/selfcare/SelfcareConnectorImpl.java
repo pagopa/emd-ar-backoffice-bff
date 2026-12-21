@@ -4,7 +4,7 @@ import it.gov.pagopa.emd.ar.backoffice.config.WebClientRetrySpecs;
 import it.gov.pagopa.emd.ar.backoffice.connector.selfcare.dto.SelfcareInstitution;
 import it.gov.pagopa.emd.ar.backoffice.connector.selfcare.dto.SelfcareInstitutionsResponse;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ExternalServiceException;
-import it.gov.pagopa.emd.ar.backoffice.domain.exception.ResourceNotFoundException;
+import it.gov.pagopa.emd.ar.backoffice.domain.exception.TppNotOnSelfcareException;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,16 +31,17 @@ public class SelfcareConnectorImpl implements SelfcareConnector {
 
 	private static final String GET_TPP_BY_ENTITY_ID_PATH = "/institutions";
 
+	private final String mdcProductId;
 
 	private final WebClient webClient;
 
 	public SelfcareConnectorImpl(WebClient.Builder webClientBuilder,
-		@Value("${rest.client.selfcare.base-url}")
-		String baseUrl,
-		@Value("${rest.client.selfcare.api-key}")
-		String apiKey) {
+		@Value("${rest.client.selfcare.base-url}") String baseUrl,
+		@Value("${rest.client.selfcare.api-key}") String apiKey,
+		@Value("${rest.client.selfcare.mdc-product-id}") String mdcProductId) {
 		this.webClient = webClientBuilder.baseUrl(baseUrl)
 			.defaultHeader("Ocp-Apim-Subscription-Key", apiKey).build();
+		this.mdcProductId = mdcProductId;
 	}
 
 	@Override
@@ -49,31 +50,35 @@ public class SelfcareConnectorImpl implements SelfcareConnector {
 			return Mono.error(new IllegalArgumentException("entityId must not be blank"));
 		}
 
-		return webClient.get().uri(
-				uriBuilder -> uriBuilder.path(GET_TPP_BY_ENTITY_ID_PATH).queryParam("taxCode", entityId)
-					.build()).retrieve().bodyToMono(SelfcareInstitutionsResponse.class)
-			.retryWhen(WebClientRetrySpecs.transientNetwork()).map(
-				selfcareResponse -> selfcareResponse.getInstitutions() == null
-					? List.<SelfcareInstitution>of() : selfcareResponse.getInstitutions())
-			.defaultIfEmpty(List.of())
-			.flatMap(institutions -> evaluatePresence(institutions, entityId))
+		return webClient.get()
+			.uri(uriBuilder -> uriBuilder.path(GET_TPP_BY_ENTITY_ID_PATH)
+				.queryParam("taxCode", entityId).build())
+			.retrieve()
+			.bodyToMono(SelfcareInstitutionsResponse.class)
+			.retryWhen(WebClientRetrySpecs.transientNetwork())
+			.switchIfEmpty(Mono.error(
+				new ExternalServiceException("TPP_SERVICE", "getTppOnSelfcare", "empty body")))
+			.flatMap(response -> {
+				List<SelfcareInstitution> institutions = response.getInstitutions();
+				if (institutions == null) {
+					return Mono.error(new ExternalServiceException(
+						"TPP_SERVICE", "getTppOnSelfcare", "institutions missing"));
+				}
+				return hasActiveMdcOnboarding(institutions)
+					? Mono.empty()
+					: Mono.error(new TppNotOnSelfcareException(entityId));
+			})
 			.onErrorMap(WebClientResponseException.class,
 				ex -> new ExternalServiceException("TPP_SERVICE", "getTppOnSelfcare",
-					ex.getResponseBodyAsString())).doOnError(
-				ex -> log.error("[SELFCARE-CONNECTOR] GET {} failed for entityId={}: {}",
-					GET_TPP_BY_ENTITY_ID_PATH, entityId, ex.getMessage()));
+					"upstream status=" + ex.getStatusCode().value())).then();
 	}
 
-	private Mono<Void> evaluatePresence(List<SelfcareInstitution> institutions, String entityId) {
-		if (institutions.isEmpty()) {
-			return Mono.error(new ResourceNotFoundException("TPP_NOT_ON_SELFCARE", entityId));
-		}
-
-		boolean hasActiveOnboarding = institutions.stream().filter(i -> i.getOnboarding() != null)
+	private boolean hasActiveMdcOnboarding(List<SelfcareInstitution> institutions) {
+		return institutions.stream()
+			.filter(i -> i.getOnboarding() != null)
 			.flatMap(i -> i.getOnboarding().stream())
-			.anyMatch(o -> "ACTIVE".equalsIgnoreCase(o.getStatus()));
-
-		return hasActiveOnboarding ? Mono.empty()
-			: Mono.error(new ResourceNotFoundException("TPP_NOT_ACTIVE_ON_SELFCARE", entityId));
+			.anyMatch(o -> mdcProductId.equals(o.getProductId())
+				&& "ACTIVE".equalsIgnoreCase(o.getStatus()));
 	}
+
 }

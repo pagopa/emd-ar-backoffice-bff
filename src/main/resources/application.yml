@@ -132,6 +132,7 @@ rest:
     selfcare:
       base-url: "\${SC_BASE_URL}"
       api-key: "\${SC_API_KEY}"
+      mdc-product-id: prod-mdc
 
 keycloak:
   auth-server-url: "\${KEYCLOAK_AUTH_URL}"

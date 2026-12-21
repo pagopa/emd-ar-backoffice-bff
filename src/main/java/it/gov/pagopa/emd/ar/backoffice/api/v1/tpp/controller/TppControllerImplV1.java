@@ -213,7 +213,7 @@ public class TppControllerImplV1 implements TppControllerV1 {
     /** {@inheritDoc} */
     @Override
     public Mono<ResponseEntity<Void>> checkPresenceTppOnSelfCare(String entityId) {
-      log.info("[AR-BFF][TPP_ON_SELFCARE] Request received for check presence of TPP on Selfcare for entityId={}", entityId);
+      log.info("[AR-BFF][TPP_CHECK_SELFCARE] Request received for check presence of TPP on Selfcare for entityId={}", entityId);
       return tppService.checkTppOnSelfcare(entityId)
         .thenReturn(ResponseEntity.noContent().build());
     }

@@ -4,15 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import it.gov.pagopa.emd.ar.backoffice.connector.selfcare.SelfcareConnectorImpl;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ExternalServiceException;
-import it.gov.pagopa.emd.ar.backoffice.domain.exception.ResourceNotFoundException;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.TppNotOnSelfcareException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -111,7 +108,7 @@ public class SelfcareConnectorImplTest {
 		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.NOT_FOUND, "{}");
 
 		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
-			.expectErrorMatches(ex -> ex instanceof ExternalServiceException)
+			.expectErrorMatches(ExternalServiceException.class::isInstance)
 			.verify();
 	}
 

@@ -6,7 +6,6 @@ import it.gov.pagopa.emd.ar.backoffice.connector.selfcare.dto.SelfcareInstitutio
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ExternalServiceException;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.TppNotOnSelfcareException;
 import java.util.List;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -25,11 +24,12 @@ import reactor.core.publisher.Mono;
  * retried via {@link WebClientRetrySpecs#connectFailureOnly()}. This guarantees
  * that the request is never delivered twice.
  */
-@Slf4j
 @Service
 public class SelfcareConnectorImpl implements SelfcareConnector {
 
 	private static final String GET_TPP_BY_ENTITY_ID_PATH = "/institutions";
+	private static final String SERVICE_NAME = "TPP_SERVICE";
+	private static final String OPERATION_NAME = "getTppOnSelfcare";
 
 	private final String mdcProductId;
 
@@ -57,20 +57,21 @@ public class SelfcareConnectorImpl implements SelfcareConnector {
 			.bodyToMono(SelfcareInstitutionsResponse.class)
 			.retryWhen(WebClientRetrySpecs.transientNetwork())
 			.switchIfEmpty(Mono.error(
-				new ExternalServiceException("TPP_SERVICE", "getTppOnSelfcare", "empty body")))
+				new ExternalServiceException(SERVICE_NAME, OPERATION_NAME, "empty body")))
 			.flatMap(response -> {
 				List<SelfcareInstitution> institutions = response.getInstitutions();
 				if (institutions == null) {
 					return Mono.error(new ExternalServiceException(
-						"TPP_SERVICE", "getTppOnSelfcare", "institutions missing"));
+						SERVICE_NAME, OPERATION_NAME, "institutions missing"));
 				}
 				return hasActiveMdcOnboarding(institutions)
 					? Mono.empty()
 					: Mono.error(new TppNotOnSelfcareException(entityId));
 			})
 			.onErrorMap(WebClientResponseException.class,
-				ex -> new ExternalServiceException("TPP_SERVICE", "getTppOnSelfcare",
-					"upstream status=" + ex.getStatusCode().value())).then();
+				ex -> new ExternalServiceException(SERVICE_NAME, OPERATION_NAME,
+					"upstream status=" + ex.getStatusCode().value()))
+			.then();
 	}
 
 	private boolean hasActiveMdcOnboarding(List<SelfcareInstitution> institutions) {

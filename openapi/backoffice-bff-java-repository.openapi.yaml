@@ -46,6 +46,7 @@ components:
             - UNAUTHORIZED
             - GENERIC_ERROR
             - PAYMENT_ATTEMPT_NOT_FOUND
+            - TPP_NOT_ON_SELFCARE
         message:
           type: string
         traceId:

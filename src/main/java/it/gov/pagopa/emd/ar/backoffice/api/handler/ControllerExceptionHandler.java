@@ -11,6 +11,7 @@ import it.gov.pagopa.emd.ar.backoffice.domain.exception.RecipientNotFoundExcepti
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ResourceNotFoundException;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.TooManyRequestsException;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.TppAlreadyOnboardedException;
+import it.gov.pagopa.emd.ar.backoffice.domain.exception.TppNotOnSelfcareException;
 import it.gov.pagopa.emd.ar.backoffice.dto.generated.ErrorDTO;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.ValidationException;
@@ -113,6 +114,14 @@ public class ControllerExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorDTO> handleResourceNotFoundException(ResourceNotFoundException ex, ServerHttpRequest request) {
         return handleException(ex, request, HttpStatus.NOT_FOUND, ErrorDTO.CodeEnum.NOT_FOUND);
+    }
+
+    /**
+     * Maps {@link TppNotOnSelfcareException} → HTTP 404 with a dedicated error code.
+     */
+    @ExceptionHandler(TppNotOnSelfcareException.class)
+    public ResponseEntity<ErrorDTO> handleTppNotOnSelfcareException(TppNotOnSelfcareException ex, ServerHttpRequest request) {
+        return handleException(ex, request, HttpStatus.NOT_FOUND, ErrorDTO.CodeEnum.TPP_NOT_ON_SELFCARE);
     }
 
     /** Maps a missing payment attempt to the existing BFF not-found error format. */

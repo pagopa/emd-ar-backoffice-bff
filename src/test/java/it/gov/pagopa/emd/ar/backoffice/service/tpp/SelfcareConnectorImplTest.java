@@ -47,37 +47,55 @@ public class SelfcareConnectorImplTest {
 		return "{\"onboarding\":[{\"productId\":\"" + productId + "\",\"status\":\"" + status + "\"}]}";
 	}
 
-	// ── TPP present on Selfcare (→ completes) ───────────────────────────
+	// ── MDC onboarding found (→ status) ─────────────────────────────────
 
-	@Test
-	void getTppOnSelfcare_ActiveMdcOnboarding_Completes() {
+	@ParameterizedTest(name = "status {0} is returned as is")
+	@ValueSource(strings = {"ACTIVE", "active", "PENDING", "SUSPENDED", "DELETED"})
+	void getTppOnSelfcare_MdcOnboarding_ReturnsStatus(String status) {
 		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.OK,
-			"{\"institutions\":[" + institutionWithOnboarding(MDC_PRODUCT_ID, "ACTIVE") + "]}");
+			"{\"institutions\":[" + institutionWithOnboarding(MDC_PRODUCT_ID, status) + "]}");
 
 		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
+			.assertNext(response -> assertThat(response.getStatus()).isEqualTo(status))
 			.verifyComplete();
 	}
 
 	@Test
-	void getTppOnSelfcare_ActiveStatusIsCaseInsensitive_Completes() {
-		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.OK,
-			"{\"institutions\":[" + institutionWithOnboarding(MDC_PRODUCT_ID, "active") + "]}");
-
-		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
-			.verifyComplete();
-	}
-
-	@Test
-	void getTppOnSelfcare_MultipleInstitutions_OneWithActiveMdc_Completes() {
+	void getTppOnSelfcare_MultipleOnboardings_ActiveWins() {
 		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.OK, """
 			{"institutions":[
 			  {"onboarding":null},
 			  {"onboarding":[{"productId":"test-product-id","status":"PENDING"}]},
-			  {"onboarding":[{"productId":"test-other-product","status":"ACTIVE"}]},
+			  {"onboarding":[{"productId":"test-other-product","status":"DELETED"}]},
 			  {"onboarding":[{"productId":"test-product-id","status":"ACTIVE"}]}
 			]}""");
 
 		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
+			.assertNext(response -> assertThat(response.getStatus()).isEqualTo("ACTIVE"))
+			.verifyComplete();
+	}
+
+	@Test
+	void getTppOnSelfcare_MultipleOnboardingsNoneActive_ReturnsFirstMdcStatus() {
+		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.OK, """
+			{"institutions":[
+			  {"onboarding":[{"productId":"test-other-product","status":"ACTIVE"}]},
+			  {"onboarding":[{"productId":"test-product-id","status":"PENDING"}]},
+			  {"onboarding":[{"productId":"test-product-id","status":"DELETED"}]}
+			]}""");
+
+		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
+			.assertNext(response -> assertThat(response.getStatus()).isEqualTo("PENDING"))
+			.verifyComplete();
+	}
+
+	@Test
+	void getTppOnSelfcare_MissingStatus_ReturnsUnknown() {
+		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.OK,
+			"{\"institutions\":[{\"onboarding\":[{\"productId\":\"test-product-id\"}]}]}");
+
+		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
+			.assertNext(response -> assertThat(response.getStatus()).isEqualTo("UNKNOWN"))
 			.verifyComplete();
 	}
 
@@ -89,26 +107,15 @@ public class SelfcareConnectorImplTest {
 		"[{\"taxCode\":\"12345678901\"}]",
 		"[{\"onboarding\":null}]",
 		"[{\"onboarding\":[]}]",
-		"[{\"onboarding\":[{\"productId\":\"test-other-product\",\"status\":\"ACTIVE\"}]}]",
-		"[{\"onboarding\":[{\"productId\":\"test-product-id\",\"status\":\"PENDING\"}]}]",
-		"[{\"onboarding\":[{\"productId\":\"test-product-id\",\"status\":\"SUSPENDED\"}]}]"
+		"[{\"onboarding\":[{\"productId\":\"test-other-product\",\"status\":\"ACTIVE\"}]}]"
 	})
-	void getTppOnSelfcare_MdcNotActive_ThrowsTppNotOnSelfcare(String institutions) {
+	void getTppOnSelfcare_NoMdcOnboarding_ThrowsTppNotOnSelfcare(String institutions) {
 		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.OK,
 			"{\"institutions\":" + institutions + "}");
 
 		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
 			.expectErrorMatches(ex -> ex instanceof TppNotOnSelfcareException
 				&& ex.getMessage().contains(ENTITY_ID))
-			.verify();
-	}
-
-	@Test
-	void getTppOnSelfcare_Upstream404_IsNotReportedAsNotOnSelfcare() {
-		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.NOT_FOUND, "{}");
-
-		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
-			.expectErrorMatches(ExternalServiceException.class::isInstance)
 			.verify();
 	}
 
@@ -159,6 +166,7 @@ public class SelfcareConnectorImplTest {
 			"{\"institutions\":[" + institutionWithOnboarding(MDC_PRODUCT_ID, "ACTIVE") + "]}");
 
 		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
+			.expectNextCount(1)
 			.verifyComplete();
 
 		ClientRequest request = lastRequest.get();

@@ -3,6 +3,7 @@ package it.gov.pagopa.emd.ar.backoffice.controller;
 import it.gov.pagopa.common.utils.Utilities;
 import it.gov.pagopa.emd.ar.backoffice.api.handler.ControllerExceptionHandler;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.controller.TppControllerImplV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.SelfcareStatusDTO;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppDTOWithoutTokenSectionV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppPagopaCredentialsDTOV1;
@@ -1287,26 +1288,26 @@ class TppControllerV1Test {
     // ── selfcare ──────────────────────────────────────────────────────
 
     /**
-     * GET /tpp/selfcare/{entityId} — happy path → 204 No Content.
+     * GET /tpp/selfcare/{entityId} — onboarding found → 200 with status.
      */
     @Test
-    void checkPresenceTppOnSelfCare_Success_Returns204() {
-        String entityId = "entity-123";
-        when(tppService.checkTppOnSelfcare(entityId))
-            .thenReturn(Mono.empty());
+    void getTppStatusOnSelfcare_Found_Returns200WithStatus() {
+        when(tppService.getTppStatusOnSelfcare(ENTITY_ID))
+            .thenReturn(Mono.just(new SelfcareStatusDTO("PENDING")));
 
-        webTestClient.get()
-            .uri("/emd/backoffice/api/v1/tpp/selfcare/" + entityId)
+        webTestClient.get().uri("/emd/backoffice/api/v1/tpp/selfcare/{entityId}", ENTITY_ID)
             .exchange()
-            .expectStatus().isNoContent();
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.status").isEqualTo("PENDING");
     }
 
     /**
-     * GET /tpp/selfcare/{entityId} — Recipient non trovato → errore propagato.
+     * GET /tpp/selfcare/{entityId} — no MDC onboarding → 404 with dedicated code.
      */
     @Test
-    void checkPresenceTppOnSelfCare_NotOnSelfcare_Returns404WithDedicatedCode() {
-        when(tppService.checkTppOnSelfcare(ENTITY_ID))
+    void getTppStatusOnSelfcare_NotOnSelfcare_Returns404WithDedicatedCode() {
+        when(tppService.getTppStatusOnSelfcare(ENTITY_ID))
             .thenReturn(Mono.error(new TppNotOnSelfcareException(ENTITY_ID)));
 
         webTestClient.get().uri("/emd/backoffice/api/v1/tpp/selfcare/{entityId}", ENTITY_ID)

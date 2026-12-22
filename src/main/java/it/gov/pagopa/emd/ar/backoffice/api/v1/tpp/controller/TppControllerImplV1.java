@@ -1,5 +1,6 @@
 package it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.controller;
 
+import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.SelfcareStatusDTO;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppDTOWithoutTokenSectionV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppPagopaCredentialsDTOV1;
@@ -212,10 +213,10 @@ public class TppControllerImplV1 implements TppControllerV1 {
 
     /** {@inheritDoc} */
     @Override
-    public Mono<ResponseEntity<Void>> checkPresenceTppOnSelfCare(String entityId) {
-      log.info("[AR-BFF][TPP_CHECK_SELFCARE] Request received for check presence of TPP on Selfcare for entityId={}", entityId);
-      return tppService.checkTppOnSelfcare(entityId)
-        .thenReturn(ResponseEntity.noContent().build());
+    public Mono<ResponseEntity<SelfcareStatusDTO>> getTppStatusOnSelfcare(String entityId) {
+        log.info("[AR-BFF][TPP_SELFCARE_STATUS] Request received for TPP status on Selfcare, entityId={}", entityId);
+        return tppService.getTppStatusOnSelfcare(entityId)
+            .map(ResponseEntity::ok);
     }
 
 }

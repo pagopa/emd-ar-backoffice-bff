@@ -1,5 +1,6 @@
 package it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.controller;
 
+import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.SelfcareStatusDTO;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -376,16 +377,13 @@ public interface TppControllerV1 {
             @Valid @RequestBody TppTemplateValidationRequestDTOV1 validationRequest);
 
     /**
-     * Check if TPP is onboarded on Selfcare identified by {@code entityId} (CF o P.IVA).
-     *
-     * <p>The BFF first resolves the {@code tppId} from the emd-tpp service using the
-     * {@code entityId}, then queries Keycloak for the client credentials using that
+     * Returns the Selfcare onboarding status, for the MDC product, of the TPP
+     * identified by {@code entityId} (CF o P.IVA).
      *
      * @param entityId the fiscal code (CF) or VAT number (P.IVA) of the TPP
-     * @return {@code Mono<ResponseEntity<>} HTTP 200 if present ,
-     *         404 if no TPP on Selfcare
+     * @return HTTP 200 with the onboarding status,
+     *         or HTTP 404 ({@code TPP_NOT_ON_SELFCARE}) if no MDC onboarding is found
      */
     @GetMapping(value = "tpp/selfcare/{entityId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    Mono<ResponseEntity<Void>> checkPresenceTppOnSelfCare(@PathVariable("entityId") String entityId);
-
+    Mono<ResponseEntity<SelfcareStatusDTO>> getTppStatusOnSelfcare(@PathVariable("entityId") String entityId);
 }

@@ -1,11 +1,14 @@
 package it.gov.pagopa.emd.ar.backoffice.connector.selfcare;
 
+import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.SelfcareStatusDTO;
 import it.gov.pagopa.emd.ar.backoffice.config.WebClientRetrySpecs;
 import it.gov.pagopa.emd.ar.backoffice.connector.selfcare.dto.SelfcareInstitution;
 import it.gov.pagopa.emd.ar.backoffice.connector.selfcare.dto.SelfcareInstitutionsResponse;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ExternalServiceException;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.TppNotOnSelfcareException;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -13,16 +16,10 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 import reactor.core.publisher.Mono;
 
 /**
- * Implementation of {@link SelfcareConnector} that uses Spring's WebClient
- * to interact with the external service of selfcare
+ * WebClient-based implementation of {@link SelfcareConnector}.
+ * Retrieves from Selfcare the onboarding status of an institution for the MDC product.
  *
- * <p>The injected {@link WebClient.Builder} is a <em>prototype</em> bean pre-wired
- * with the application-wide {@link reactor.netty.http.client.HttpClient} (including
- * connect / read / write / response timeouts and the shared connection pool).
- *
- * <p>Retry strategy: POST is non-idempotent, so only TCP-handshake failures are
- * retried via {@link WebClientRetrySpecs#connectFailureOnly()}. This guarantees
- * that the request is never delivered twice.
+ * <p>Calls are read-only (GET), so transient network failures are retried.
  */
 @Service
 public class SelfcareConnectorImpl implements SelfcareConnector {
@@ -45,7 +42,7 @@ public class SelfcareConnectorImpl implements SelfcareConnector {
 	}
 
 	@Override
-	public Mono<Void> getTppOnSelfcareByEntityId(String entityId) {
+	public Mono<SelfcareStatusDTO> getTppOnSelfcareByEntityId(String entityId) {
 		if (entityId == null || entityId.isBlank()) {
 			return Mono.error(new IllegalArgumentException("entityId must not be blank"));
 		}
@@ -64,22 +61,29 @@ public class SelfcareConnectorImpl implements SelfcareConnector {
 					return Mono.error(new ExternalServiceException(
 						SERVICE_NAME, OPERATION_NAME, "institutions missing"));
 				}
-				return hasActiveMdcOnboarding(institutions)
-					? Mono.empty()
-					: Mono.error(new TppNotOnSelfcareException(entityId));
+				String status = findMdcStatus(institutions).orElse(null);
+				if (status == null) {
+					return Mono.error(new TppNotOnSelfcareException(entityId));
+				}
+				return Mono.just(new SelfcareStatusDTO(status));
 			})
 			.onErrorMap(WebClientResponseException.class,
 				ex -> new ExternalServiceException(SERVICE_NAME, OPERATION_NAME,
-					"upstream status=" + ex.getStatusCode().value()))
-			.then();
+					"upstream status=" + ex.getStatusCode().value()));
 	}
 
-	private boolean hasActiveMdcOnboarding(List<SelfcareInstitution> institutions) {
-		return institutions.stream()
+	private Optional<String> findMdcStatus(List<SelfcareInstitution> institutions) {
+		List<String> statuses = institutions.stream()
 			.filter(i -> i.getOnboarding() != null)
 			.flatMap(i -> i.getOnboarding().stream())
-			.anyMatch(o -> mdcProductId.equals(o.getProductId())
-				&& "ACTIVE".equalsIgnoreCase(o.getStatus()));
+			.filter(o -> mdcProductId.equals(o.getProductId()))
+			.map(o -> Objects.toString(o.getStatus(), "UNKNOWN"))
+			.toList();
+
+		return statuses.stream()
+			.filter("ACTIVE"::equalsIgnoreCase)
+			.findFirst()
+			.or(() -> statuses.stream().findFirst());
 	}
 
 }

@@ -1,5 +1,6 @@
 package it.gov.pagopa.emd.ar.backoffice.service.tpp;
 
+import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.SelfcareStatusDTO;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppPagopaCredentialsDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppPatchDTOV1;
@@ -19,6 +20,7 @@ import it.gov.pagopa.emd.ar.backoffice.connector.tpp.dto.TppPatchRequest;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ExternalServiceException;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.InvalidTemplateException;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ResourceNotFoundException;
+import it.gov.pagopa.emd.ar.backoffice.domain.exception.TppNotOnSelfcareException;
 import it.gov.pagopa.emd.ar.backoffice.service.auth.keycloak.KeycloakClientService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -1640,39 +1642,41 @@ public class TppServiceImplTest {
         verify(templateRendererService, times(1)).render(source);
     }
 
-  // ── checkTppOnSelfcare ────────────────────────────────────────────────────
+    // ── getTppStatusOnSelfcare ────────────────────────────────────────────────
 
-  @Test
-  void checkTppOnSelfcare_Success_CompletesEmpty() {
-    String entityId = "12345678901";
-    when(selfcareConnector.getTppOnSelfcareByEntityId(entityId)).thenReturn(Mono.empty());
+    @Test
+    void getTppStatusOnSelfcare_Success_ReturnsStatus() {
+        String entityId = "12345678901";
+        when(selfcareConnector.getTppOnSelfcareByEntityId(entityId))
+            .thenReturn(Mono.just(new SelfcareStatusDTO("PENDING")));
 
-    StepVerifier.create(tppService.checkTppOnSelfcare(entityId))
-      .verifyComplete();
+        StepVerifier.create(tppService.getTppStatusOnSelfcare(entityId))
+            .assertNext(response -> assertThat(response.getStatus()).isEqualTo("PENDING"))
+            .verifyComplete();
 
     verify(selfcareConnector, times(1)).getTppOnSelfcareByEntityId(entityId);
-  }
+   }
 
-  @Test
-  void checkTppOnSelfcare_NotFound_PropagatesResourceNotFoundException() {
-    String entityId = "11111111111";
-    when(selfcareConnector.getTppOnSelfcareByEntityId(entityId))
-      .thenReturn(Mono.error(new ResourceNotFoundException("TPP_NOT_ON_SELFCARE", entityId)));
+    @Test
+    void getTppStatusOnSelfcare_NotOnSelfcare_PropagatesTppNotOnSelfcareException() {
+        String entityId = "11111111111";
+        when(selfcareConnector.getTppOnSelfcareByEntityId(entityId))
+            .thenReturn(Mono.error(new TppNotOnSelfcareException(entityId)));
 
-    StepVerifier.create(tppService.checkTppOnSelfcare(entityId))
-      .expectErrorMatches(ex -> ex instanceof ResourceNotFoundException
-        && ex.getMessage().contains(entityId))
-      .verify();
-  }
+        StepVerifier.create(tppService.getTppStatusOnSelfcare(entityId))
+            .expectErrorMatches(ex -> ex instanceof TppNotOnSelfcareException
+                && ex.getMessage().contains(entityId))
+            .verify();
+    }
 
-  @Test
-  void checkTppOnSelfcare_ConnectorFails_PropagatesExternalServiceException() {
-    String entityId = "12345678901";
-    when(selfcareConnector.getTppOnSelfcareByEntityId(entityId))
-      .thenReturn(Mono.error(new ExternalServiceException("TPP_SERVICE", "getTppOnSelfcare", "upstream error")));
+    @Test
+    void getTppStatusOnSelfcare_ConnectorFails_PropagatesExternalServiceException() {
+        String entityId = "12345678901";
+        when(selfcareConnector.getTppOnSelfcareByEntityId(entityId))
+            .thenReturn(Mono.error(new ExternalServiceException("TPP_SERVICE", "getTppOnSelfcare", "upstream error")));
 
-    StepVerifier.create(tppService.checkTppOnSelfcare(entityId))
-      .expectError(ExternalServiceException.class)
-      .verify();
-  }
+        StepVerifier.create(tppService.getTppStatusOnSelfcare(entityId))
+            .expectError(ExternalServiceException.class)
+            .verify();
+    }
 }

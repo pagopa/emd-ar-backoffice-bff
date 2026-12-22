@@ -1,5 +1,6 @@
 package it.gov.pagopa.emd.ar.backoffice.service.tpp;
 
+import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.SelfcareStatusDTO;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppDTOWithoutTokenSectionV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppPagopaCredentialsDTOV1;
@@ -387,11 +388,13 @@ public class TppServiceImpl implements TppService {
 
     /** {@inheritDoc} */
     @Override
-    public Mono<Void> checkTppOnSelfcare(String entityId) {
-        log.info("[AR-BFF][TPP_CHECK_SELFCARE] Start check presence of TPP on Selfcare for entityId={}", entityId);
+    public Mono<SelfcareStatusDTO> getTppStatusOnSelfcare(String entityId) {
+        log.info("[AR-BFF][TPP_SELFCARE_STATUS] Start retrieving TPP status on Selfcare, entityId={}", entityId);
         return selfcareConnector.getTppOnSelfcareByEntityId(entityId)
-            .doOnSuccess(v -> log.info("[AR-BFF][TPP_CHECK_SELFCARE] TPP with entityId={} present on selfcare", entityId))
-            .doOnError(e -> log.error("[AR-BFF][TPP_CHECK_SELFCARE] Failed to get TPP on selfcare with entityId={}: {}", entityId, e.getMessage()));
+            .doOnNext(response -> log.info("[AR-BFF][TPP_SELFCARE_STATUS] entityId={} has status={}",
+                entityId, response.getStatus()))
+            .doOnError(e -> log.error("[AR-BFF][TPP_SELFCARE_STATUS] Failed to get TPP status, entityId={}: {}",
+                entityId, e.getMessage()));
     }
 
 }

@@ -1,5 +1,7 @@
 package it.gov.pagopa.emd.ar.backoffice.connector.selfcare;
 
+import static reactor.core.Exceptions.isRetryExhausted;
+
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.SelfcareStatusDTO;
 import it.gov.pagopa.emd.ar.backoffice.config.WebClientRetrySpecs;
 import it.gov.pagopa.emd.ar.backoffice.connector.selfcare.dto.SelfcareInstitution;
@@ -10,8 +12,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.codec.DecodingException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
 
@@ -67,9 +71,17 @@ public class SelfcareConnectorImpl implements SelfcareConnector {
 				}
 				return Mono.just(new SelfcareStatusDTO(status));
 			})
-			.onErrorMap(WebClientResponseException.class,
-				ex -> new ExternalServiceException(SERVICE_NAME, OPERATION_NAME,
-					"upstream status=" + ex.getStatusCode().value()));
+			.onErrorMap(ex -> ex instanceof WebClientResponseException
+					|| ex instanceof WebClientRequestException
+					|| ex instanceof DecodingException
+					|| isRetryExhausted(ex),
+				ex -> {
+					Throwable failure = isRetryExhausted(ex) ? ex.getCause() : ex;
+					String detail = failure instanceof WebClientResponseException responseEx
+						? "upstream status=" + responseEx.getStatusCode().value()
+						: "upstream request failed";
+					return new ExternalServiceException(SERVICE_NAME, OPERATION_NAME, detail);
+				});
 	}
 
 	private Optional<String> findMdcStatus(List<SelfcareInstitution> institutions) {

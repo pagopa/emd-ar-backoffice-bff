@@ -382,7 +382,9 @@ public interface TppControllerV1 {
      *
      * @param entityId the fiscal code (CF) or VAT number (P.IVA) of the TPP
      * @return HTTP 200 with the onboarding status,
-     *         or HTTP 404 ({@code TPP_NOT_ON_SELFCARE}) if no MDC onboarding is found
+     *         400 if {@code entityId} is blank,
+     *         404 ({@code TPP_NOT_ON_SELFCARE}) if no MDC onboarding is found,
+     *         502 if Selfcare fails or is unreachable
      */
     @GetMapping(value = "tpp/selfcare/{entityId}", produces = MediaType.APPLICATION_JSON_VALUE)
     Mono<ResponseEntity<SelfcareStatusDTO>> getTppStatusOnSelfcare(@PathVariable("entityId") String entityId);

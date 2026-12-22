@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import it.gov.pagopa.emd.ar.backoffice.connector.selfcare.SelfcareConnectorImpl;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ExternalServiceException;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.TppNotOnSelfcareException;
+import java.net.ConnectException;
+import java.time.Duration;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -17,6 +19,7 @@ import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.ExchangeFunction;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -174,6 +177,42 @@ public class SelfcareConnectorImplTest {
 		assertThat(request.url().getPath()).isEqualTo("/institutions");
 		assertThat(request.url().getQuery()).isEqualTo("taxCode=" + ENTITY_ID);
 		assertThat(request.headers().getFirst("Ocp-Apim-Subscription-Key")).isEqualTo(API_KEY);
+	}
+
+	// ── Failures after retries / decoding (→ ExternalServiceException) ──
+
+	@Test
+	void getTppOnSelfcare_MalformedJson_ThrowsExternalService() {
+		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.OK, "{not json");
+
+		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
+			.expectError(ExternalServiceException.class)
+			.verify(Duration.ofSeconds(10));
+	}
+
+	@ParameterizedTest(name = "persistent upstream {0} → ExternalServiceException")
+	@ValueSource(ints = {502, 503, 504})
+	void getTppOnSelfcare_PersistentGatewayError_ThrowsExternalService(int status) {
+		SelfcareConnectorImpl connector = connectorReturning(HttpStatus.valueOf(status),
+			"{\"detail\":\"error\"}");
+
+		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
+			.expectError(ExternalServiceException.class)
+			.verify(Duration.ofSeconds(30));
+	}
+
+	@Test
+	void getTppOnSelfcare_NetworkFailure_ThrowsExternalService() {
+		ExchangeFunction exchange = request -> Mono.error(new WebClientRequestException(
+			new ConnectException("connection refused"),
+			request.method(), request.url(), request.headers()));
+		SelfcareConnectorImpl connector = new SelfcareConnectorImpl(
+			WebClient.builder().exchangeFunction(exchange),
+			BASE_URL, API_KEY, MDC_PRODUCT_ID);
+
+		StepVerifier.create(connector.getTppOnSelfcareByEntityId(ENTITY_ID))
+			.expectError(ExternalServiceException.class)
+			.verify(Duration.ofSeconds(30));
 	}
 
 	// ── Input validation ────────────────────────────────────────────────

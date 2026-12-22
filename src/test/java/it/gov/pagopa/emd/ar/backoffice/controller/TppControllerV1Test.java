@@ -40,6 +40,7 @@ import java.util.Map;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -175,7 +176,7 @@ class TppControllerV1Test {
                 .exchange()
                 .expectStatus().isBadRequest();
 
-        Mockito.verifyNoInteractions(tppService);
+        verifyNoInteractions(tppService);
     }
 
     /**
@@ -668,7 +669,7 @@ class TppControllerV1Test {
                 .exchange()
                 .expectStatus().isBadRequest();
 
-        Mockito.verifyNoInteractions(tppService);
+        verifyNoInteractions(tppService);
     }
 
     /**
@@ -706,7 +707,7 @@ class TppControllerV1Test {
                 .exchange()
                 .expectStatus().isBadRequest();
 
-        Mockito.verifyNoInteractions(tppService);
+        verifyNoInteractions(tppService);
     }
 
     /**
@@ -1315,6 +1316,15 @@ class TppControllerV1Test {
             .expectStatus().isNotFound()
             .expectBody()
             .jsonPath("$.code").isEqualTo("TPP_NOT_ON_SELFCARE");
+    }
+
+    @Test
+    void getTppStatusOnSelfcare_blankEntityId_returns400() {
+        webTestClient.get().uri("/emd/backoffice/api/v1/tpp/selfcare/{entityId}", " ")
+            .exchange()
+            .expectStatus().isBadRequest();
+
+        verifyNoInteractions(tppService);
     }
 
 }

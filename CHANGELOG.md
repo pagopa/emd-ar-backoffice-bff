@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.22.0](https://github.com/pagopa/emd-ar-backoffice-bff/compare/v0.21.1...v0.22.0) (2026-12-22)
+
+
+### Features
+
+* [MMC-1612] Add endpoint of check presence of PSP on selfcare ([#109](https://github.com/pagopa/emd-ar-backoffice-bff/issues/109)) ([2975d92](https://github.com/pagopa/emd-ar-backoffice-bff/commit/2975d924850dfc349ed35c1cebd1338cebc68dae))
+
+
+### Bug Fixes
+
+* **deps:** bump the non-major-updates group across 1 directory with 7 updates ([#108](https://github.com/pagopa/emd-ar-backoffice-bff/issues/108)) ([2307640](https://github.com/pagopa/emd-ar-backoffice-bff/commit/23076408951650192bac836f6117a6eab382801f))
+
 ## [0.21.1](https://github.com/pagopa/emd-ar-backoffice-bff/compare/v0.21.0...v0.21.1) (2026-12-15)
 
 

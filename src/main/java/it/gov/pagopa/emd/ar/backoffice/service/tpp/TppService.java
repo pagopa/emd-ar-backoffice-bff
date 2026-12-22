@@ -1,5 +1,6 @@
 package it.gov.pagopa.emd.ar.backoffice.service.tpp;
 
+import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.SelfcareStatusDTO;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppDTOWithoutTokenSectionV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppPagopaCredentialsDTOV1;
@@ -201,7 +202,7 @@ public interface TppService {
      *         (HTTP 502) on any other upstream error
      */
     Mono<TppSearchResponseDTOV1> searchTpp(String entityId, String businessName, int page, int size, List<String> fields);
-    
+
     /**
      *  Updates the operational state of a TPP in the remote service.
      *
@@ -290,4 +291,13 @@ public interface TppService {
      *         (HTTP 4xx) if the template has a syntax error or cannot be rendered
      */
     Mono<TppTemplatePreviewDTOV1> validateAndRenderTemplate(String templateSource);
+
+    /**
+     * Retrieves the Selfcare onboarding status of the TPP identified by {@code entityId}.
+     *
+     * @param entityId the fiscal code (CF) or VAT number (P.IVA) of the TPP
+     * @return the onboarding status, or an error with {@code TppNotOnSelfcareException}
+     *         if no MDC onboarding is found
+     */
+    Mono<SelfcareStatusDTO> getTppStatusOnSelfcare(String entityId);
 }

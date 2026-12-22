@@ -1,6 +1,9 @@
 package it.gov.pagopa.emd.ar.backoffice.controller;
 
+import it.gov.pagopa.common.utils.Utilities;
+import it.gov.pagopa.emd.ar.backoffice.api.handler.ControllerExceptionHandler;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.controller.TppControllerImplV1;
+import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.SelfcareStatusDTO;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppDTOWithoutTokenSectionV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppPagopaCredentialsDTOV1;
@@ -18,12 +21,14 @@ import it.gov.pagopa.emd.ar.backoffice.domain.exception.InvalidTemplateException
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.enums.AuthenticationTypeV1;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ExternalServiceException;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ResourceNotFoundException;
+import it.gov.pagopa.emd.ar.backoffice.domain.exception.TppNotOnSelfcareException;
 import it.gov.pagopa.emd.ar.backoffice.service.tpp.TppService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
@@ -34,6 +39,8 @@ import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -46,8 +53,11 @@ import static org.mockito.Mockito.when;
  */
 class TppControllerV1Test {
 
+    private static final String ENTITY_ID = "12345678901";
+
     private TppService tppService;
     private WebTestClient webTestClient;
+
 
     /**
      * Set up the test environment before each test case.
@@ -55,9 +65,14 @@ class TppControllerV1Test {
      */
     @BeforeEach
     void setUp() {
-        tppService = Mockito.mock(TppService.class);
+        tppService = mock(TppService.class);
+        Utilities utilities = mock(Utilities.class);
+
         TppControllerImplV1 tppController = new TppControllerImplV1(tppService);
-        webTestClient = WebTestClient.bindToController(tppController).build();
+        webTestClient = WebTestClient
+            .bindToController(tppController)
+            .controllerAdvice(new ControllerExceptionHandler(utilities))
+            .build();
     }
 
 
@@ -161,7 +176,7 @@ class TppControllerV1Test {
                 .exchange()
                 .expectStatus().isBadRequest();
 
-        Mockito.verifyNoInteractions(tppService);
+        verifyNoInteractions(tppService);
     }
 
     /**
@@ -240,7 +255,7 @@ class TppControllerV1Test {
         webTestClient.get()
                 .uri("/emd/backoffice/api/v1/tpp/" + entityId)
                 .exchange()
-                .expectStatus().is5xxServerError(); // senza global handler il default è 500
+                .expectStatus().isNotFound();
     }
 
     /**
@@ -314,7 +329,7 @@ class TppControllerV1Test {
         webTestClient.get()
                 .uri("/emd/backoffice/api/v1/tpp/" + entityId + "/credentials/pagopa")
                 .exchange()
-                .expectStatus().is5xxServerError(); // senza global handler il default è 500
+                .expectStatus().isNotFound();
     }
 
     /**
@@ -449,7 +464,7 @@ class TppControllerV1Test {
         webTestClient.get()
                 .uri("/emd/backoffice/api/v1/tpp/" + entityId + "/credentials")
                 .exchange()
-                .expectStatus().is5xxServerError();
+                .expectStatus().isNotFound();
     }
 
     /**
@@ -510,7 +525,7 @@ class TppControllerV1Test {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(body)
                 .exchange()
-                .expectStatus().is5xxServerError();
+                .expectStatus().isNotFound();
     }
 
     /**
@@ -529,7 +544,7 @@ class TppControllerV1Test {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(body)
                 .exchange()
-                .expectStatus().is5xxServerError();
+                .expectStatus().isEqualTo(HttpStatus.BAD_GATEWAY);
     }
 
     // ── patchTpp ──────────────────────────────────────────────────────────────
@@ -584,7 +599,7 @@ class TppControllerV1Test {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(patchBody)
                 .exchange()
-                .expectStatus().is5xxServerError();
+                .expectStatus().isNotFound();
     }
 
     /**
@@ -654,7 +669,7 @@ class TppControllerV1Test {
                 .exchange()
                 .expectStatus().isBadRequest();
 
-        Mockito.verifyNoInteractions(tppService);
+        verifyNoInteractions(tppService);
     }
 
     /**
@@ -692,7 +707,7 @@ class TppControllerV1Test {
                 .exchange()
                 .expectStatus().isBadRequest();
 
-        Mockito.verifyNoInteractions(tppService);
+        verifyNoInteractions(tppService);
     }
 
     /**
@@ -811,7 +826,7 @@ class TppControllerV1Test {
     }
 
     /**
-     * GET .../tpp/search — errore upstream → {@link ExternalServiceException} propagata (502 senza global handler).
+     * GET .../tpp/search — errore upstream → {@link ExternalServiceException} propagata
      */
     @Test
     void searchTpp_UpstreamError_PropagatesError() {
@@ -879,7 +894,7 @@ class TppControllerV1Test {
     }
 
     /**
-     * GET .../tpp/search?fields=invalidField — campo non valido → 400 propagato (senza global handler → 500).
+     * GET .../tpp/search?fields=invalidField — campo non valido → 400 propagato
      */
     @Test
     void searchTpp_InvalidField_PropagatesError() {
@@ -892,7 +907,7 @@ class TppControllerV1Test {
         webTestClient.get()
                 .uri("/emd/backoffice/api/v1/tpp/search?businessName=ACME&fields=invalidField")
                 .exchange()
-                .expectStatus().is5xxServerError(); // senza global handler → 500
+                .expectStatus().isBadRequest();
     }
     
     // ── updateTppState ────────────────────────────────────────────────────────
@@ -940,8 +955,7 @@ class TppControllerV1Test {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(requestBody)
                 .exchange()
-                //Without global handler, the default in the test is 500
-                .expectStatus().is5xxServerError();
+                .expectStatus().isNotFound();
     }
 
     // ── updateTppIsPaymentEnabled ─────────────────────────────────────────────
@@ -1024,7 +1038,7 @@ class TppControllerV1Test {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(dto)
                 .exchange()
-                .expectStatus().is5xxServerError(); 
+                .expectStatus().isNotFound();
     }
 
     /**
@@ -1042,7 +1056,7 @@ class TppControllerV1Test {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(dto)
                 .exchange()
-                .expectStatus().is5xxServerError(); 
+                .expectStatus().is4xxClientError();
     }
 
     /**
@@ -1074,7 +1088,7 @@ class TppControllerV1Test {
         webTestClient.delete()
                 .uri("/emd/backoffice/api/v1/tpp/" + tppId + "/whitelist/" + recId)
                 .exchange()
-                .expectStatus().is5xxServerError();
+                .expectStatus().isNotFound();
     }
 
     /**
@@ -1109,7 +1123,7 @@ class TppControllerV1Test {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(List.of("rec1"))
                 .exchange()
-                .expectStatus().is5xxServerError();
+                .expectStatus().isNotFound();
     }
 
     // ── testAuthConnection ────────────────────────────────────────────────────
@@ -1269,6 +1283,48 @@ class TppControllerV1Test {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(requestBody)
                 .exchange()
-                .expectStatus().is5xxServerError();
+                .expectStatus().isBadRequest();
     }
+
+    // ── selfcare ──────────────────────────────────────────────────────
+
+    /**
+     * GET /tpp/selfcare/{entityId} — onboarding found → 200 with status.
+     */
+    @Test
+    void getTppStatusOnSelfcare_Found_Returns200WithStatus() {
+        when(tppService.getTppStatusOnSelfcare(ENTITY_ID))
+            .thenReturn(Mono.just(new SelfcareStatusDTO("PENDING")));
+
+        webTestClient.get().uri("/emd/backoffice/api/v1/tpp/selfcare/{entityId}", ENTITY_ID)
+            .exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.status").isEqualTo("PENDING");
+    }
+
+    /**
+     * GET /tpp/selfcare/{entityId} — no MDC onboarding → 404 with dedicated code.
+     */
+    @Test
+    void getTppStatusOnSelfcare_NotOnSelfcare_Returns404WithDedicatedCode() {
+        when(tppService.getTppStatusOnSelfcare(ENTITY_ID))
+            .thenReturn(Mono.error(new TppNotOnSelfcareException(ENTITY_ID)));
+
+        webTestClient.get().uri("/emd/backoffice/api/v1/tpp/selfcare/{entityId}", ENTITY_ID)
+            .exchange()
+            .expectStatus().isNotFound()
+            .expectBody()
+            .jsonPath("$.code").isEqualTo("TPP_NOT_ON_SELFCARE");
+    }
+
+    @Test
+    void getTppStatusOnSelfcare_blankEntityId_returns400() {
+        webTestClient.get().uri("/emd/backoffice/api/v1/tpp/selfcare/{entityId}", " ")
+            .exchange()
+            .expectStatus().isBadRequest();
+
+        verifyNoInteractions(tppService);
+    }
+
 }

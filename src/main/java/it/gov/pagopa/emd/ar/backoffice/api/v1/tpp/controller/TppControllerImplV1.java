@@ -1,5 +1,6 @@
 package it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.controller;
 
+import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.SelfcareStatusDTO;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppDTOWithoutTokenSectionV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppPagopaCredentialsDTOV1;
@@ -15,6 +16,7 @@ import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.RecipientIdOnWhitelistDTOV
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TokenSectionDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppConnectionResponseDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.service.tpp.TppService;
+import jakarta.validation.ValidationException;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.HttpStatus;
@@ -141,7 +143,7 @@ public class TppControllerImplV1 implements TppControllerV1 {
         return tppService.updateTppIsPaymentEnabled(tppId, tppUpdateIsPaymentEnabledDTO)
                 .thenReturn(ResponseEntity.noContent().build());
     }
-                
+
     /**
      * {@inheritDoc}
      */
@@ -209,4 +211,16 @@ public class TppControllerImplV1 implements TppControllerV1 {
         return tppService.validateAndRenderTemplate(validationRequest.getTemplateSource())
                 .map(ResponseEntity::ok);
     }
+
+    /** {@inheritDoc} */
+    @Override
+    public Mono<ResponseEntity<SelfcareStatusDTO>> getTppStatusOnSelfcare(String entityId) {
+        log.info("[AR-BFF][TPP_SELFCARE_STATUS] Request received for TPP status on Selfcare, entityId={}", entityId);
+        if (entityId.isBlank()) {
+            return Mono.error(new ValidationException("entityId must not be blank"));
+        }
+        return tppService.getTppStatusOnSelfcare(entityId)
+            .map(ResponseEntity::ok);
+    }
+
 }

@@ -1,5 +1,6 @@
 package it.gov.pagopa.emd.ar.backoffice.service.tpp;
 
+import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.SelfcareStatusDTO;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppPagopaCredentialsDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppPatchDTOV1;
@@ -10,6 +11,7 @@ import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.RecipientIdOnWhitelistDTOV
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TokenSectionDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.TppConnectionResponseDTOV1;
 import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.enums.AuthenticationTypeV1;
+import it.gov.pagopa.emd.ar.backoffice.connector.selfcare.SelfcareConnector;
 import it.gov.pagopa.emd.ar.backoffice.connector.tpp.TppConnector;
 import it.gov.pagopa.emd.ar.backoffice.connector.tpp.dto.TokenSection;
 import it.gov.pagopa.emd.ar.backoffice.connector.tpp.dto.TppCreateRequest;
@@ -18,6 +20,7 @@ import it.gov.pagopa.emd.ar.backoffice.connector.tpp.dto.TppPatchRequest;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ExternalServiceException;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.InvalidTemplateException;
 import it.gov.pagopa.emd.ar.backoffice.domain.exception.ResourceNotFoundException;
+import it.gov.pagopa.emd.ar.backoffice.domain.exception.TppNotOnSelfcareException;
 import it.gov.pagopa.emd.ar.backoffice.service.auth.keycloak.KeycloakClientService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,6 +59,9 @@ public class TppServiceImplTest {
     @Mock
     private TppConnector tppConnector;
 
+  @Mock
+  private SelfcareConnector selfcareConnector;
+
     @Mock
     private KeycloakClientService keycloakClientService;
 
@@ -66,7 +72,7 @@ public class TppServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        tppService = new TppServiceImpl(tppConnector, keycloakClientService, templateRendererService);
+        tppService = new TppServiceImpl(tppConnector, selfcareConnector, keycloakClientService, templateRendererService);
     }
 
     // ── createTppAndKeycloakClient ─────────────────────────────────────────────
@@ -1634,5 +1640,43 @@ public class TppServiceImplTest {
                 .verify();
 
         verify(templateRendererService, times(1)).render(source);
+    }
+
+    // ── getTppStatusOnSelfcare ────────────────────────────────────────────────
+
+    @Test
+    void getTppStatusOnSelfcare_Success_ReturnsStatus() {
+        String entityId = "12345678901";
+        when(selfcareConnector.getTppOnSelfcareByEntityId(entityId))
+            .thenReturn(Mono.just(new SelfcareStatusDTO("PENDING")));
+
+        StepVerifier.create(tppService.getTppStatusOnSelfcare(entityId))
+            .assertNext(response -> assertThat(response.getStatus()).isEqualTo("PENDING"))
+            .verifyComplete();
+
+    verify(selfcareConnector, times(1)).getTppOnSelfcareByEntityId(entityId);
+   }
+
+    @Test
+    void getTppStatusOnSelfcare_NotOnSelfcare_PropagatesTppNotOnSelfcareException() {
+        String entityId = "11111111111";
+        when(selfcareConnector.getTppOnSelfcareByEntityId(entityId))
+            .thenReturn(Mono.error(new TppNotOnSelfcareException(entityId)));
+
+        StepVerifier.create(tppService.getTppStatusOnSelfcare(entityId))
+            .expectErrorMatches(ex -> ex instanceof TppNotOnSelfcareException
+                && ex.getMessage().contains(entityId))
+            .verify();
+    }
+
+    @Test
+    void getTppStatusOnSelfcare_ConnectorFails_PropagatesExternalServiceException() {
+        String entityId = "12345678901";
+        when(selfcareConnector.getTppOnSelfcareByEntityId(entityId))
+            .thenReturn(Mono.error(new ExternalServiceException("TPP_SERVICE", "getTppOnSelfcare", "upstream error")));
+
+        StepVerifier.create(tppService.getTppStatusOnSelfcare(entityId))
+            .expectError(ExternalServiceException.class)
+            .verify();
     }
 }

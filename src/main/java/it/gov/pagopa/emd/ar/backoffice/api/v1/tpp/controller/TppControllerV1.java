@@ -1,5 +1,6 @@
 package it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.controller;
 
+import it.gov.pagopa.emd.ar.backoffice.api.v1.tpp.dto.SelfcareStatusDTO;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -374,4 +375,17 @@ public interface TppControllerV1 {
                 produces = MediaType.APPLICATION_JSON_VALUE)
     Mono<ResponseEntity<TppTemplatePreviewDTOV1>> validateTemplate(
             @Valid @RequestBody TppTemplateValidationRequestDTOV1 validationRequest);
+
+    /**
+     * Returns the Selfcare onboarding status, for the MDC product, of the TPP
+     * identified by {@code entityId} (CF o P.IVA).
+     *
+     * @param entityId the fiscal code (CF) or VAT number (P.IVA) of the TPP
+     * @return HTTP 200 with the onboarding status,
+     *         400 if {@code entityId} is blank,
+     *         404 ({@code TPP_NOT_ON_SELFCARE}) if no MDC onboarding is found,
+     *         502 if Selfcare fails or is unreachable
+     */
+    @GetMapping(value = "tpp/selfcare/{entityId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    Mono<ResponseEntity<SelfcareStatusDTO>> getTppStatusOnSelfcare(@PathVariable("entityId") String entityId);
 }

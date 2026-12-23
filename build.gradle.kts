@@ -5,7 +5,7 @@ import org.gradle.api.tasks.testing.logging.TestLogEvent
 
 plugins {
   java
-  id("org.springframework.boot") version "4.2.0"
+  id("org.springframework.boot") version "4.2.1"
   id("io.spring.dependency-management") version "1.1.7"
   jacoco
   id("org.sonarqube") version "7.6.0.18749"
@@ -52,13 +52,13 @@ val springDocOpenApiVersion = "3.3.0"
 val janinoVersion = "3.1.12"
 val redissonVersion = "4.9.0"
 val openApiToolsVersion = "0.2.13"
-val micrometerVersion = "1.8.0"
+val micrometerVersion = "1.8.1"
 val httpClientVersion = "5.6"
 val httpCoreVersion = "5.4.1"
 
 // fix cve
 val jackson2CoreVersion = "2.23.1"
-val jackson3CoreVersion = "3.3.0"
+val jackson3CoreVersion = "3.3.1"
 
 dependencies {
 
@@ -72,7 +72,7 @@ dependencies {
 
   // JWT token
   implementation("com.auth0:java-jwt:4.6.2")
-  implementation("com.auth0:jwks-rsa:0.24.2")
+  implementation("com.auth0:jwks-rsa:0.24.3")
 
 
   // Monitoring
